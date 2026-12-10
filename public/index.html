@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Glow Up</title>
-<meta name="theme-color" content="#F4F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141118" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C0B09" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -19,24 +19,24 @@
 /* Layout: one-screen phone app — header, scrolling view, fixed bottom tab bar; sheets slide up from the bottom. */
 :root{
   padding-top:env(safe-area-inset-top,0px);
-  --bg:#F4F2F7; --surface:#FFFFFF; --surface-2:#EEEBF3; --ink:#1F1828; --muted:#6C6478; --line:#E3DEEA;
-  --accent:#B0245A; --accent-ink:#FFFFFF; --accent-soft:#F7E1EA;
-  --diet:#23806A; --diet-soft:#DDF1EA; --gym:#3654C4; --gym-soft:#E2E7FA; --glow:#B8741E; --glow-soft:#F8EBD8;
+  --bg:#F5F3EE; --surface:#FFFFFF; --surface-2:#ECE8DF; --ink:#16140F; --muted:#6B655A; --line:#E2DDD2;
+  --accent:#8A6510; --accent-ink:#FFFFFF; --accent-soft:#F3E8CC;
+  --diet:#23806A; --diet-soft:#DDF1EA; --gym:#3654C4; --gym-soft:#E2E7FA; --glow:#B4532A; --glow-soft:#F6E3D9;
   --study:#6A4BC4; --study-soft:#ECE6FA; --danger:#C0392B;
-  --shadow:0 1px 2px rgba(31,24,40,.06),0 6px 20px rgba(31,24,40,.06);
+  --shadow:0 1px 2px rgba(22,20,15,.06),0 6px 20px rgba(22,20,15,.06);
   --f-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
   --f-body:"DM Sans","Segoe UI",system-ui,-apple-system,sans-serif;
   --tabbar:64px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#141118; --surface:#1E1924; --surface-2:#28212F; --ink:#F2EDF6; --muted:#A79EB2; --line:#332B3B;
-  --accent:#EE6E9C; --accent-ink:#1A0F15; --accent-soft:#3A1E2A;
-  --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#E9AE5E; --glow-soft:#3A2A14;
+  --bg:#0C0B09; --surface:#17150F; --surface-2:#221F17; --ink:#F3EEE2; --muted:#A39B88; --line:#2E2A20;
+  --accent:#E2B84A; --accent-ink:#14110A; --accent-soft:#3A2F12;
+  --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#F08A5D; --glow-soft:#3A1F14;
   --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --shadow:none; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#141118; --surface:#1E1924; --surface-2:#28212F; --ink:#F2EDF6; --muted:#A79EB2; --line:#332B3B;
-  --accent:#EE6E9C; --accent-ink:#1A0F15; --accent-soft:#3A1E2A;
-  --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#E9AE5E; --glow-soft:#3A2A14;
+  --bg:#0C0B09; --surface:#17150F; --surface-2:#221F17; --ink:#F3EEE2; --muted:#A39B88; --line:#2E2A20;
+  --accent:#E2B84A; --accent-ink:#14110A; --accent-soft:#3A2F12;
+  --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#F08A5D; --glow-soft:#3A1F14;
   --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --shadow:none; color-scheme:dark}
 html,body{height:100%}
 body{margin:0}
