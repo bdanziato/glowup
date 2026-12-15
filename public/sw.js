@@ -1,5 +1,5 @@
-// Glow Up service worker: keeps the app working offline.
-const CACHE = 'glowup-v8';
+// Improve service worker: keeps the app working offline.
+const CACHE = 'glowup-v9';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -26,6 +26,6 @@ self.addEventListener('notificationclick', e => {
 });
 // Reminders sent by the server (tasks, water, rest timer) arrive here even with the app closed.
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Glow Up', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Glow Up', { body: d.body || '', tag: d.tag || 'glowup', renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', vibrate: [200, 100, 200] }));
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Improve', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Improve', { body: d.body || '', tag: d.tag || 'glowup', renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', vibrate: [200, 100, 200] }));
 });
