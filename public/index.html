@@ -516,21 +516,13 @@ function dayTotals(d) {
   return tot;
 }
 function vDiet() {
-  const d = UI.ddate, eaten = S.diet.log[d] || {}, tot = dayTotals(d), g = S.diet.goal, wml = S.diet.waterMl[d] || 0, wc = S.diet.waterCfg;
+  const d = UI.ddate, eaten = S.diet.log[d] || {}, wml = S.diet.waterMl[d] || 0, wc = S.diet.waterCfg;
   const plan = [...S.diet.plan].sort((a, b) => (hmToMin(a.time) ?? 0) - (hmToMin(b.time) ?? 0));
-  const extras = S.diet.extras.filter(x => x.date === d);
   const bar = (v, goal, c) => `<div class="progress" style="--c:${c};margin-top:4px;height:6px"><i style="width:${Math.min(100, goal ? v/goal*100 : 0)}%"></i></div>`;
   return `
   <div class="datenav"><button class="navbtn" data-act="dday" data-n="-1" aria-label="Dia anterior">${I.left}</button><button class="lbl" data-act="dday" data-n="0">${d === today() ? 'Hoje' : esc(longDate(d))}</button><button class="navbtn" data-act="dday" data-n="1" aria-label="Próximo dia">${I.right}</button></div>
   <div class="card">
-    <div class="row between"><div><div class="kcal num">${Math.round(tot.kcal)}<span class="muted small" style="font-family:var(--f-body);font-weight:500"> / ${g.kcal} kcal</span></div></div><button class="link" data-act="goal-edit">Meta</button></div>
-    ${bar(tot.kcal, g.kcal, 'var(--diet)')}
-    <div class="macros">
-      <div>Proteína<b class="num">${Math.round(tot.p)} / ${g.p} g</b>${bar(tot.p, g.p, 'var(--accent)')}</div>
-      <div>Carboidrato<b class="num">${Math.round(tot.c)} / ${g.c} g</b>${bar(tot.c, g.c, 'var(--glow)')}</div>
-      <div>Gordura<b class="num">${Math.round(tot.g)} / ${g.g} g</b>${bar(tot.g, g.g, 'var(--gym)')}</div>
-    </div>
-    <div class="row between" style="margin-top:14px"><span class="small muted">Água · <b class="num" style="color:var(--ink)">${wml.toLocaleString('pt-BR')} / ${wc.goal.toLocaleString('pt-BR')} ml</b></span><button class="link" data-act="water-cfg">Ajustar</button></div>
+    <div class="row between"><span class="small muted">Água · <b class="num" style="color:var(--ink)">${wml.toLocaleString('pt-BR')} / ${wc.goal.toLocaleString('pt-BR')} ml</b></span><button class="link" data-act="water-cfg">Ajustar</button></div>
     ${bar(wml, wc.goal, 'var(--gym)')}
     <div class="water" style="margin-top:8px">${Array.from({ length: Math.min(16, Math.max(1, Math.ceil(wc.goal / wc.unit))) }, (_, k) => k + 1).map(i => `<button data-act="water" data-n="${i}" aria-pressed="${i * wc.unit <= wml}" aria-label="${i * wc.unit} ml"></button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px"><button class="btn" data-act="water-add" data-n="-1">− ${wc.unit} ml</button><button class="btn" style="background:var(--gym-soft);color:var(--gym)" data-act="water-add" data-n="1">+ ${wc.unit} ml</button></div></div>
@@ -539,16 +531,12 @@ function vDiet() {
     <div class="row between"><h2>Plano alimentar</h2><div class="row" style="gap:14px"><button class="link" data-act="plan-import">Importar plano</button><button class="link" data-act="meal-new">+ Refeição</button></div></div>
     <div class="list">${plan.length ? plan.map(m => `<div class="item cat-saude ${eaten[m.id] ? 'done' : ''}">
       <button class="check" role="checkbox" aria-checked="${!!eaten[m.id]}" data-act="meal-toggle" data-id="${m.id}" data-d="${d}" aria-label="Comi ${esc(m.name)}">${I.check}</button>
-      <button class="body" data-act="meal-edit" data-id="${m.id}"><div class="row between"><span class="title">${esc(m.name)}</span><span class="small muted num">${m.kcal ? Math.round(n0(m.kcal)) + ' kcal' : ''}</span></div>
+      <button class="body" data-act="meal-edit" data-id="${m.id}"><div class="row between"><span class="title">${esc(m.name)}</span></div>
       <div class="meta"><span class="time">${esc(m.time)}</span></div>${foodsHTML(m.foods)}${m.note ? `<div class="mnote"><b>Notas</b>${esc(m.note)}</div>` : ''}</button></div>`).join('') : '<div class="empty">Monte seu plano: toque em <b>+ Refeição</b>.</div>'}</div>
     ${S.diet.planNote ? `<div class="guide" style="background:var(--diet-soft);margin-top:6px">${esc(S.diet.planNote)}</div>` : ''}
     <button class="link" style="align-self:flex-start;margin-top:4px" data-act="plan-note">${S.diet.planNote ? 'Editar observações do plano' : '+ Observações do plano'}</button>
   </div>
-  <div class="card stack" style="gap:4px">
-    <div class="row between"><h2>Fora do plano</h2><button class="link" data-act="extra-new">+ Adicionar</button></div>
-    <div class="list">${extras.length ? extras.map(x => `<div class="item"><button class="body" data-act="extra-edit" data-id="${x.id}"><div class="row between"><span class="title">${esc(x.desc)}</span><span class="small muted num">${Math.round(n0(x.kcal))} kcal</span></div>
-      <div class="meta"><span class="time">${esc(x.time || '')}</span><span class="num">P ${Math.round(n0(x.p))} · C ${Math.round(n0(x.c))} · G ${Math.round(n0(x.g))}</span></div></button></div>`).join('') : '<div class="muted small" style="padding:6px 0">Nada registrado fora do plano neste dia.</div>'}</div>
-  </div>`;
+`;
 }
 function mealSheet(m) {
   const isNew = !m; m = m || { time:'12:00', name:'', foods:'', kcal:'', p:'', c:'', g:'' };
@@ -562,8 +550,6 @@ Proteína (escolha uma):
 170 gramas de frango grelhado">${esc(m.foods)}</textarea>
       <span class="small muted">Um item por linha. Termine a linha com <b>:</b> para virar um título (ex.: <i>Sobremesa:</i>). Use <b>ou</b> entre opções.</span></div>
     <div class="field"><label for="m-note">Notas</label><textarea class="input" id="m-note" rows="2" placeholder="Ex.: Salada crua à vontade · Refrigerante zero à vontade">${esc(m.note || '')}</textarea></div>
-    <div class="grid4">${[['kcal','kcal'],['p','Prot. g'],['c','Carb. g'],['g','Gord. g']].map(([k,l]) => `<div class="field"><label for="m-${k}" style="font-size:10px">${l}</label><input class="input num" inputmode="decimal" id="m-${k}" value="${esc(m[k])}"></div>`).join('')}</div>
-    <p class="small muted" style="margin:0">Calorias e macros são opcionais, mas ajudam no resumo do dia.</p>
     <button class="btn primary block" data-act="meal-save" data-id="${isNew ? '' : m.id}">Salvar</button>
     ${isNew ? '' : `<div id="del-zone"><button class="btn danger block" data-act="ask-del" data-what="meal" data-id="${m.id}">Remover do plano</button></div>`}</div>`);
 }
@@ -921,7 +907,7 @@ function summarySheet() {
   openSheet(`<div class="stack"><h2>Resumo da semana</h2>
     <div class="grid2">
       <div class="card cat-pessoal" style="box-shadow:none"><div class="small muted">Planner</div><div class="kcal num" style="color:var(--accent)">${pct(w.tarefas.feitas, w.tarefas.total)}</div><div class="small muted num">${w.tarefas.feitas} de ${w.tarefas.total} tarefas</div></div>
-      <div class="card" style="box-shadow:none"><div class="small muted">Dieta</div><div class="kcal num" style="color:var(--diet)">${pct(w.dieta.refeicoesFeitas, w.dieta.refeicoesPrevistas)}</div><div class="small muted num">refeições do plano · média ${w.dieta.mediaKcal} kcal</div></div>
+      <div class="card" style="box-shadow:none"><div class="small muted">Dieta</div><div class="kcal num" style="color:var(--diet)">${pct(w.dieta.refeicoesFeitas, w.dieta.refeicoesPrevistas)}</div><div class="small muted num">refeições do plano feitas</div></div>
       <div class="card" style="box-shadow:none"><div class="small muted">Treino</div><div class="kcal num" style="color:var(--gym)">${w.treino.treinos}</div><div class="small muted num">treinos · ${w.treino.minutos} min · ${w.treino.volumeKg.toLocaleString('pt-BR')} kg</div></div>
       <div class="card" style="box-shadow:none"><div class="small muted">Glow Up</div><div class="kcal num" style="color:var(--glow)">${pct(w.glowUp.feitos, w.glowUp.previstos)}</div><div class="small muted num">dos cuidados · ${w.glowUp.sequenciaDias} dias seguidos</div></div>
     </div>
@@ -1029,7 +1015,6 @@ const A = {
   'meal-edit': el => mealSheet(S.diet.plan.find(m => m.id === el.dataset.id)),
   'meal-save': el => {
     const v = { name: $('#m-name').value.trim() || 'Refeição', time: $('#m-time').value, foods: $('#m-foods').value.trim(), note: $('#m-note').value.trim() };
-    ['kcal','p','c','g'].forEach(k => { const x = $('#m-' + k).value; v[k] = x === '' ? '' : n0(x); });
     if (el.dataset.id) Object.assign(S.diet.plan.find(m => m.id === el.dataset.id), v); else S.diet.plan.push({ id: uid(), ...v });
     persist('diet'); closeSheet(); toast('Plano atualizado');
   },
