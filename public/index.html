@@ -101,7 +101,27 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--glow-soft);border:1px solid var(--glow);margin-right:5px;vertical-align:-1px}
 .exrow .side{display:flex;flex-direction:column;gap:6px}
-.exnote{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.exnote{font-size:13px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
+.exhead{display:flex;align-items:flex-start;gap:10px}
+.exhead .n{font-family:var(--f-display);font-size:17px;font-weight:700;line-height:1.2}
+.exhead .sub{font-size:13px;color:var(--gym);font-weight:600}
+.scheme{font-family:var(--f-display);font-weight:700;font-size:16px;white-space:nowrap;color:var(--ink)}
+.scheme i{font-style:normal;color:var(--gym)}
+.guide{font-size:13px;line-height:1.45;background:var(--gym-soft);border-radius:10px;padding:8px 10px;white-space:pre-line;overflow-wrap:anywhere}
+.dayline{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dayline.today{color:var(--gym)}
+textarea.ses-note{min-height:40px;resize:vertical;font:inherit;font-size:13px;color:inherit}
+.sets tr.xhead td{font-size:12px;color:var(--muted);text-align:left;padding:8px 4px 2px}
+.sets input.lo{color:var(--danger);border-color:var(--danger)} .sets input.ok{color:var(--diet);border-color:var(--diet)} .sets input.hi{color:var(--gym);border-color:var(--gym)}
+.foods{font-size:13px;color:var(--muted);margin-top:4px;display:flex;flex-direction:column;gap:2px}
+.foods .grp{font-weight:700;color:var(--ink);margin-top:4px}
+.foods .it{padding-left:12px;position:relative;overflow-wrap:anywhere}
+.foods .it::before{content:"";position:absolute;left:2px;top:.55em;width:5px;height:5px;border-radius:1px;background:var(--diet);transform:rotate(45deg)}
+.foods b{color:var(--ink);font-weight:700} .foods .ou{color:var(--diet);font-weight:700}
+.mnote{font-size:13px;margin-top:4px;color:var(--ink);white-space:pre-line}
+.mnote b{color:var(--muted);font-weight:600;margin-right:6px}
+details.more summary{cursor:pointer;font-size:13px;color:var(--muted);padding:2px 0}
+details.more[open] summary{margin-bottom:8px}
 .ses-note{width:100%;padding:8px 10px;border-radius:10px;border:1px dashed var(--line);background:transparent;font-size:13px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .toggle-row:last-child{border-bottom:0}
@@ -272,6 +292,22 @@ const fmtClock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3
 const fmtDur = s => { const m = Math.round(s/60); return m >= 60 ? `${Math.floor(m/60)}h${pad(m%60)}` : `${m} min`; };
 const longDate = s => { const d = parse(s); return `${DOWL[d.getDay()]}, ${d.getDate()} de ${MON[d.getMonth()]}`; };
 const n0 = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
+// reps can be a number (12), a range (6–10) or a text target (30 m)
+const normReps = v => String(v ?? '').trim().replace(/(\d)\s*[-–a]\s*(\d)/g, '$1–$2');
+const repRange = r => { r = normReps(r); let m = r.match(/^(\d+)–(\d+)$/); if (m) return [+m[1], +m[2]]; m = r.match(/^(\d+)$/); return m ? [+m[1], +m[1]] : null; };
+const scheme = e => `${e.sets}×${normReps(e.reps)}${e.xsets ? ` + ${e.xsets}×${normReps(e.xreps || e.reps)}` : ''}`;
+const schemeHTML = e => `<span class="scheme num"><i>${e.sets}×</i>${esc(normReps(e.reps))}${e.xsets ? ` <i>+ ${e.xsets}×</i>${esc(normReps(e.xreps || e.reps))}` : ''}</span>`;
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const dayIsToday = day => !!day && fold(day).includes(fold(DOWL[new Date().getDay()]));
+const isUrl = u => /^https?:\/\/\S+$/i.test(String(u || '').trim());
+// diet foods: one item per line; a line ending in ":" is a group title (ex.: "Carboidrato (escolha um):")
+function foodsHTML(text) {
+  const lines = String(text || '').split(/\n/).map(l => l.trim().replace(/^[-•◆*]\s*/, '')).filter(Boolean);
+  if (!lines.length) return '';
+  const item = l => l.split(/\s+ou\s+(?=\d)/i).map(p => esc(p).replace(/^(\d+(?:[.,]\d+)?\s+\S+)/, '<b>$1</b>')).join('<span class="ou"> ou </span>');
+  return `<div class="foods">${lines.map(l => /:$/.test(l) ? `<div class="grp">${esc(l.slice(0, -1))}</div>` : `<div class="it">${item(l)}</div>`).join('')}</div>`;
+}
+const foodsLine = text => String(text || '').split(/\n/).map(l => l.trim()).filter(l => l && !/:$/.test(l)).join(' · ');
 const I = {
   check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   left:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -408,7 +444,7 @@ function remindersCard() {
   for (const x of tasksOn(t)) { const m = hmToMin(x.time); if (!x.done && m != null && m - now <= 90 && m - now >= -60) out.push(taskRow(x, true)); }
   const eaten = S.diet.log[t] || {};
   for (const m of S.diet.plan) { const mm = hmToMin(m.time); if (!eaten[m.id] && mm != null && mm - now <= 30 && now - mm <= 120)
-    out.push(`<div class="item cat-saude"><button class="check" role="checkbox" aria-checked="false" data-act="meal-toggle" data-id="${m.id}" data-d="${t}" aria-label="Marcar ${esc(m.name)} como comido">${I.check}</button><div class="body"><div class="title">${esc(m.name)}</div><div class="meta"><span class="time">${esc(m.time)}</span><span>${esc(m.foods)}</span></div></div></div>`); }
+    out.push(`<div class="item cat-saude"><button class="check" role="checkbox" aria-checked="false" data-act="meal-toggle" data-id="${m.id}" data-d="${t}" aria-label="Marcar ${esc(m.name)} como comido">${I.check}</button><div class="body"><div class="title">${esc(m.name)}</div><div class="meta"><span class="time">${esc(m.time)}</span><span>${esc(foodsLine(m.foods))}</span></div></div></div>`); }
   if (!out.length) return '';
   return `<div class="card now stack" style="gap:4px"><div class="row" style="color:var(--accent)">${I.bell.replace('<svg','<svg width="18" height="18"')}<h3 style="color:var(--accent)">Agora</h3></div><div class="list">${out.join('')}</div></div>`;
 }
@@ -502,7 +538,9 @@ function vDiet() {
     <div class="list">${plan.length ? plan.map(m => `<div class="item cat-saude ${eaten[m.id] ? 'done' : ''}">
       <button class="check" role="checkbox" aria-checked="${!!eaten[m.id]}" data-act="meal-toggle" data-id="${m.id}" data-d="${d}" aria-label="Comi ${esc(m.name)}">${I.check}</button>
       <button class="body" data-act="meal-edit" data-id="${m.id}"><div class="row between"><span class="title">${esc(m.name)}</span><span class="small muted num">${m.kcal ? Math.round(n0(m.kcal)) + ' kcal' : ''}</span></div>
-      <div class="meta"><span class="time">${esc(m.time)}</span><span>${esc(m.foods)}</span></div></button></div>`).join('') : '<div class="empty">Monte seu plano: toque em <b>+ Refeição</b>.</div>'}</div>
+      <div class="meta"><span class="time">${esc(m.time)}</span></div>${foodsHTML(m.foods)}${m.note ? `<div class="mnote"><b>Notas</b>${esc(m.note)}</div>` : ''}</button></div>`).join('') : '<div class="empty">Monte seu plano: toque em <b>+ Refeição</b>.</div>'}</div>
+    ${S.diet.planNote ? `<div class="guide" style="background:var(--diet-soft);margin-top:6px">${esc(S.diet.planNote)}</div>` : ''}
+    <button class="link" style="align-self:flex-start;margin-top:4px" data-act="plan-note">${S.diet.planNote ? 'Editar observações do plano' : '+ Observações do plano'}</button>
   </div>
   <div class="card stack" style="gap:4px">
     <div class="row between"><h2>Fora do plano</h2><button class="link" data-act="extra-new">+ Adicionar</button></div>
@@ -515,7 +553,13 @@ function mealSheet(m) {
   openSheet(`<div class="stack"><h2>${isNew ? 'Nova refeição' : 'Editar refeição'}</h2>
     <div class="grid2"><div class="field"><label for="m-name">Refeição</label><input class="input" id="m-name" value="${esc(m.name)}" placeholder="Ex.: Almoço"></div>
     <div class="field"><label for="m-time">Horário</label><input class="input" type="time" id="m-time" value="${esc(m.time)}"></div></div>
-    <div class="field"><label for="m-foods">O que comer</label><textarea class="input" id="m-foods" placeholder="Ex.: arroz, feijão, frango, salada">${esc(m.foods)}</textarea></div>
+    <div class="field"><label for="m-foods">O que comer</label><textarea class="input" id="m-foods" rows="7" placeholder="Um alimento por linha. Ex.:
+Carboidrato (escolha um):
+220 gramas de arroz cozido ou 180 gramas de macarrão cozido
+Proteína (escolha uma):
+170 gramas de frango grelhado">${esc(m.foods)}</textarea>
+      <span class="small muted">Um item por linha. Termine a linha com <b>:</b> para virar um título (ex.: <i>Sobremesa:</i>). Use <b>ou</b> entre opções.</span></div>
+    <div class="field"><label for="m-note">Notas</label><textarea class="input" id="m-note" rows="2" placeholder="Ex.: Salada crua à vontade · Refrigerante zero à vontade">${esc(m.note || '')}</textarea></div>
     <div class="grid4">${[['kcal','kcal'],['p','Prot. g'],['c','Carb. g'],['g','Gord. g']].map(([k,l]) => `<div class="field"><label for="m-${k}" style="font-size:10px">${l}</label><input class="input num" inputmode="decimal" id="m-${k}" value="${esc(m[k])}"></div>`).join('')}</div>
     <p class="small muted" style="margin:0">Calorias e macros são opcionais, mas ajudam no resumo do dia.</p>
     <button class="btn primary block" data-act="meal-save" data-id="${isNew ? '' : m.id}">Salvar</button>
@@ -556,8 +600,9 @@ function vGym() {
   ${a ? `<button class="active-banner" data-act="ses-open">${I.play.replace('<svg','<svg width="26" height="26"')}<div class="grow"><b>${esc(a.name)}</b><div class="small" style="opacity:.85">Treino em andamento · <span class="num" id="banner-el">${fmtClock((Date.now() - a.start)/1000)}</span></div></div><span>Continuar</span></button>` : ''}
   <div class="card"><div class="stat3"><div><b class="num">${wk.length}</b><span>treinos na semana</span></div><div><b class="num">${fmtDur(wk.reduce((x, s) => x + s.durationSec, 0))}</b><span>tempo total</span></div><div><b class="num">${Math.round(wk.reduce((x, s) => x + volume(s), 0)).toLocaleString('pt-BR')}</b><span>kg levantados</span></div></div></div>
   <div class="row between"><h2>Meus treinos</h2><button class="link" data-act="tpl-new">+ Novo treino</button></div>
-  ${S.gym.templates.map(t => `<div class="card tpl"><div class="row between"><b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
-    <div class="names">${t.exercises.map(e => `${esc(e.name)} <span class="num">${e.sets}×${e.reps}</span>`).join(' · ')}</div>
+  ${S.gym.templates.map(t => `<div class="card tpl"><div class="row between"><div>${t.day ? `<div class="dayline ${dayIsToday(t.day) ? 'today' : ''}">${esc(t.day)}${dayIsToday(t.day) ? ' · hoje' : ''} · ${t.exercises.length} ${t.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>` : ''}<b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
+    <div class="names">${t.exercises.map(e => `${esc(e.name)} <span class="num">${esc(scheme(e))}</span>`).join(' · ')}</div>
+    ${t.note ? `<div class="exnote">${esc(t.note)}</div>` : ''}
     <button class="btn primary" style="background:var(--gym);color:var(--surface)" data-act="ses-start" data-id="${t.id}" ${a ? 'disabled style="opacity:.5"' : ''}>${I.play} Iniciar treino</button></div>`).join('')}
   ${a ? '' : `<button class="btn ghost block" data-act="ses-start" data-id="">Começar treino livre</button>`}
   ${swCard()}
@@ -605,15 +650,23 @@ setInterval(() => {
 }, 100);
 
 function tplSheet(t) {
-  const isNew = !t; t = t ? JSON.parse(JSON.stringify(t)) : { name:'', exercises:[{ name:'', sets:3, reps:12, kg:'', rest:60 }] };
+  const isNew = !t; t = t ? JSON.parse(JSON.stringify(t)) : { name:'', day:'', note:'', exercises:[{ name:'', sets:3, reps:'8–12', kg:'', rest:60 }] };
   const exRow = (e, i, all) => `<div class="exrow" data-i="${i}"><div class="stack" style="gap:8px"><input class="input" data-f="name" value="${esc(e.name)}" placeholder="Exercício (ex.: Agachamento)" aria-label="Nome do exercício">
-    <div class="grid4">${[['sets','Séries'],['reps','Reps'],['kg','Carga kg'],['rest','Desc. s']].map(([k,l]) => `<div class="field"><label>${l}</label><input class="input num" inputmode="decimal" data-f="${k}" value="${esc(e[k])}"></div>`).join('')}</div>
-    <input class="input" data-f="note" value="${esc(e.note || '')}" placeholder="Observação (ex.: banco na posição 4, pegada aberta)" aria-label="Observação do exercício"></div>
+    <input class="input" data-f="detail" value="${esc(e.detail || '')}" placeholder="Variação (ex.: Máquina, Pegada neutra)" aria-label="Variação do exercício">
+    <div class="grid4">${[['sets','Séries','numeric'],['reps','Reps','text'],['kg','Carga kg','decimal'],['rest','Desc. s','numeric']].map(([k,l,m]) => `<div class="field"><label>${l}</label><input class="input num" inputmode="${m}" data-f="${k}" value="${esc(k === 'reps' ? normReps(e[k]) : e[k])}" ${k === 'reps' ? 'placeholder="6–10"' : ''}></div>`).join('')}</div>
+    <textarea class="input" data-f="note" rows="2" placeholder="Observações (ex.: comece pela perna direita…)" aria-label="Observações do exercício">${esc(e.note || '')}</textarea>
+    <details class="more" ${e.xsets || e.video ? 'open' : ''}><summary>Série extra e vídeo</summary><div class="stack" style="gap:8px">
+      <div class="grid2"><div class="field"><label>Séries extras</label><input class="input num" inputmode="numeric" data-f="xsets" value="${esc(e.xsets || '')}" placeholder="0"></div><div class="field"><label>Reps extras</label><input class="input num" data-f="xreps" value="${esc(normReps(e.xreps || ''))}" placeholder="6–10"></div></div>
+      <input class="input" data-f="xnote" value="${esc(e.xnote || '')}" placeholder="Como é a série extra (ex.: só com a perna direita)" aria-label="Descrição da série extra">
+      <input class="input" data-f="video" type="url" value="${esc(e.video || '')}" placeholder="Link do vídeo (https://…)" aria-label="Link do vídeo"></div></details></div>
     <div class="side"><button class="navbtn" data-act="tpl-rm-ex" data-i="${i}" aria-label="Remover exercício">${I.x}</button>
     <button class="navbtn" data-act="tpl-move" data-i="${i}" data-d="-1" aria-label="Subir exercício" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${I.up}</button>
     <button class="navbtn" data-act="tpl-move" data-i="${i}" data-d="1" aria-label="Descer exercício" ${all && i === all.length - 1 ? 'disabled style="opacity:.3"' : ''}>${I.down}</button></div></div>`;
   openSheet(`<div class="stack" id="tpl-form" data-id="${isNew ? '' : t.id}"><h2>${isNew ? 'Novo treino' : 'Editar treino'}</h2>
-    <div class="field"><label for="tp-name">Nome do treino</label><input class="input" id="tp-name" value="${esc(t.name)}" placeholder="Ex.: Treino C — Glúteos"></div>
+    <div class="grid2"><div class="field"><label for="tp-name">Nome do treino</label><input class="input" id="tp-name" value="${esc(t.name)}" placeholder="Ex.: Treino C — Glúteos"></div>
+    <div class="field"><label for="tp-day">Dia</label><input class="input" id="tp-day" value="${esc(t.day || '')}" placeholder="Ex.: Segunda"></div></div>
+    <div class="field"><label for="tp-note">Observações do treino</label><textarea class="input" id="tp-note" rows="2" placeholder="Orientações gerais deste treino">${esc(t.note || '')}</textarea></div>
+    <p class="small muted" style="margin:0">Reps aceita faixa: <b>6–10</b> quer dizer de 6 a 10 repetições. Na hora do treino você anota quantas fez.</p>
     <div class="stack" id="tp-ex" style="gap:8px">${t.exercises.map(exRow).join('')}</div>
     <button class="btn ghost block" data-act="tpl-add-ex">+ Exercício</button>
     <button class="btn primary block" data-act="tpl-save">Salvar treino</button>
@@ -621,15 +674,25 @@ function tplSheet(t) {
   window._exRow = exRow;
 }
 function readTplForm() {
-  return [...document.querySelectorAll('#tp-ex .exrow')].map(r => { const g = f => r.querySelector(`[data-f="${f}"]`).value; return { name: g('name').trim(), sets: Math.max(1, Math.round(n0(g('sets')))) , reps: Math.round(n0(g('reps'))), kg: g('kg') === '' ? '' : n0(g('kg')), rest: Math.round(n0(g('rest'))), note: g('note').trim() }; });
+  return [...document.querySelectorAll('#tp-ex .exrow')].map(r => { const g = f => r.querySelector(`[data-f="${f}"]`).value;
+    const e = { name: g('name').trim(), detail: g('detail').trim(), sets: Math.max(1, Math.round(n0(g('sets')))), reps: normReps(g('reps')) || '10', kg: g('kg') === '' ? '' : n0(g('kg')), rest: Math.round(n0(g('rest'))), note: g('note').trim() };
+    const xs = Math.round(n0(g('xsets'))); if (xs > 0) Object.assign(e, { xsets: xs, xreps: normReps(g('xreps')), xnote: g('xnote').trim() });
+    const v = g('video').trim(); if (v) e.video = v;
+    return e; });
 }
 /* active session */
 let rest = null; // {end,total}
 function startSession(tid) {
   const t = S.gym.templates.find(x => x.id === tid);
   const last = name => { for (const s of [...S.gym.sessions].sort((a,b)=>b.date.localeCompare(a.date))) { const e = s.exercises.find(x => x.name === name); if (e) return e; } return null; };
-  S.gym.active = { id: uid(), name: t ? t.name : 'Treino livre', start: Date.now(), date: today(),
-    exercises: t ? t.exercises.map(e => { const prev = last(e.name); return { name: e.name, note: e.note || '', rest: e.rest || 60, sets: Array.from({ length: e.sets }, (_, i) => ({ kg: prev?.sets[i]?.kg ?? e.kg, reps: e.reps, prev: prev?.sets[i] ? `${prev.sets[i].kg}×${prev.sets[i].reps}` : '', done: 0 })) }; }) : [],
+  S.gym.active = { id: uid(), name: t ? t.name : 'Treino livre', day: t?.day || '', guide: t?.note || '', obs: '', start: Date.now(), date: today(),
+    exercises: t ? t.exercises.map(e => {
+      const prev = last(e.name);
+      // exact reps (12) are prefilled like before; a range (6–10) or text (30 m) is left for you to fill in
+      const mk = (i, reps, tag) => { const r = normReps(reps), p = prev?.sets[i]; return { kg: p?.kg ?? e.kg ?? '', reps: /^\d+$/.test(r) ? +r : '', target: r, prev: p ? `${p.kg}×${p.reps}` : '', done: 0, ...(tag ? { tag } : {}) }; };
+      const sets = Array.from({ length: e.sets }, (_, i) => mk(i, e.reps));
+      for (let k = 0; k < (e.xsets || 0); k++) sets.push(mk(e.sets + k, e.xreps || e.reps, e.xnote || 'Série extra'));
+      return { name: e.name, detail: e.detail || '', plan: scheme(e), guide: e.note || '', video: e.video || '', obs: '', rest: e.rest || 60, sets }; }) : [],
     cardio: [] };
   persist('gym'); openSession();
 }
@@ -648,17 +711,21 @@ function renderSession() {
   $('#session').innerHTML = `<div class="inner">
     <div class="ses-head"><button class="navbtn" data-act="ses-min" aria-label="Minimizar">${I.left}</button><div class="grow"><input id="ses-name" value="${esc(a.name)}" aria-label="Nome do treino"><div class="small muted">Duração <b class="num" id="ses-el" style="color:var(--ink)">${fmtClock((Date.now()-a.start)/1000)}</b></div></div>
       <button class="btn primary" style="background:var(--diet);color:var(--surface)" data-act="ses-finish">Finalizar</button></div>
+    ${a.day || a.guide ? `<div class="card stack" style="gap:6px">${a.day ? `<div class="dayline">${esc(a.day)}</div>` : ''}${a.guide ? `<div class="guide">${esc(a.guide)}</div>` : ''}</div>` : ''}
     ${a.exercises.map((e, ei) => `<div class="card stack" style="gap:8px">
-      <div class="row between"><b style="font-family:var(--f-display);font-size:17px" class="grow">${esc(e.name)}</b><label class="small muted row" style="gap:4px">Descanso <input class="input num" style="width:64px;padding:6px" inputmode="numeric" data-ses="rest" data-ei="${ei}" value="${e.rest}">s</label></div>
-      <input class="ses-note" data-ses="note" data-ei="${ei}" value="${esc(e.note || '')}" placeholder="Observação deste exercício" aria-label="Observação de ${esc(e.name)}">
-      <div style="overflow-x:auto"><table class="sets"><thead><tr><th>Série</th><th>Anterior</th><th>kg</th><th>Reps</th><th>Feito</th></tr></thead><tbody>
-      ${e.sets.map((s, si) => `<tr class="${s.done ? 'done' : ''}"><td class="num"><b>${si+1}</b></td><td class="small muted num">${esc(s.prev || '—')}</td>
+      <div class="exhead"><span class="num muted" style="font-weight:700;padding-top:2px">${ei+1}</span><div class="grow"><div class="n">${esc(e.name)}</div>${e.detail ? `<div class="sub">${esc(e.detail)}</div>` : ''}</div>${e.plan ? `<span class="scheme num">${esc(e.plan)}</span>` : ''}</div>
+      ${e.guide ? `<div class="guide">${esc(e.guide)}</div>` : ''}
+      ${isUrl(e.video) ? `<a class="link" style="align-self:flex-start;font-size:13px" href="${esc(e.video.trim())}" target="_blank" rel="noopener">Ver vídeo do exercício ›</a>` : ''}
+      <div class="row" style="align-items:flex-start"><textarea class="ses-note grow" rows="1" data-ses="obs" data-ei="${ei}" placeholder="Sua observação de hoje" aria-label="Observação de ${esc(e.name)}">${esc(e.obs ?? e.note ?? '')}</textarea><label class="small muted row" style="gap:4px;flex:none">Desc. <input class="input num" style="width:58px;padding:6px" inputmode="numeric" data-ses="rest" data-ei="${ei}" value="${e.rest}">s</label></div>
+      <div style="overflow-x:auto"><table class="sets"><thead><tr><th>Série</th><th>Anterior</th><th>kg</th><th>Reps${(() => { const t = [...new Set(e.sets.map(x => x.target).filter(Boolean))]; return t.length === 1 && !/^\d+$/.test(t[0]) ? `<br><span style="text-transform:none;color:var(--gym)">${esc(t[0])}</span>` : ''; })()}</th><th>Feito</th></tr></thead><tbody>
+      ${e.sets.map((s, si) => `${s.tag && s.tag !== e.sets[si-1]?.tag ? `<tr class="xhead"><td colspan="5">+ ${esc(s.tag)}${s.target ? ` · ${esc(s.target)}` : ''}</td></tr>` : ''}<tr class="${s.done ? 'done' : ''}"><td class="num"><b>${si+1}</b></td><td class="small muted num">${esc(s.prev || '—')}</td>
         <td><input inputmode="decimal" data-ses="kg" data-ei="${ei}" data-si="${si}" value="${esc(s.kg)}" aria-label="Carga série ${si+1}"></td>
-        <td><input inputmode="numeric" data-ses="reps" data-ei="${ei}" data-si="${si}" value="${esc(s.reps)}" aria-label="Repetições série ${si+1}"></td>
+        <td><input inputmode="numeric" class="${repCls(s)}" data-ses="reps" data-ei="${ei}" data-si="${si}" value="${esc(s.reps)}" placeholder="${esc(s.target || '')}" aria-label="Repetições série ${si+1}${s.target ? ', meta ' + esc(s.target) : ''}"></td>
         <td><button class="check" role="checkbox" aria-checked="${!!s.done}" data-act="set-toggle" data-ei="${ei}" data-si="${si}" aria-label="Série ${si+1} feita">${I.check}</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="row"><button class="btn ghost grow" data-act="set-add" data-ei="${ei}">+ Série</button><button class="navbtn" data-act="ex-move" data-ei="${ei}" data-d="-1" aria-label="Subir exercício" ${ei === 0 ? 'disabled style="opacity:.3"' : ''}>${I.up}</button><button class="navbtn" data-act="ex-move" data-ei="${ei}" data-d="1" aria-label="Descer exercício" ${ei === a.exercises.length - 1 ? 'disabled style="opacity:.3"' : ''}>${I.down}</button><button class="btn danger" data-act="ex-rm" data-ei="${ei}" aria-label="Remover exercício">${I.x}</button></div></div>`).join('')}
     <div class="row"><input class="input grow" id="new-ex" placeholder="Adicionar exercício (ex.: Abdutora)"><button class="btn" data-act="ex-add">Adicionar</button></div>
+    <textarea class="ses-note" rows="2" data-ses="sobs" placeholder="Observações do treino de hoje" aria-label="Observações do treino">${esc(a.obs || '')}</textarea>
     <div class="card stack" style="gap:8px"><div class="row between"><h2>Cardio</h2><button class="link" data-act="cardio-add">+ Cardio</button></div>
       ${a.cardio.length ? a.cardio.map((c, ci) => `<div class="row"><select class="input grow" data-ses="ctype" data-ci="${ci}" aria-label="Tipo de cardio">${['Esteira','Bicicleta','Escada','Elíptico','Corrida na rua','Pular corda','Outro'].map(o => `<option ${o===c.type?'selected':''}>${o}</option>`).join('')}</select>
         <input class="input num" style="width:70px" inputmode="numeric" data-ses="cmin" data-ci="${ci}" value="${esc(c.min)}" aria-label="Minutos" placeholder="min">
@@ -667,6 +734,7 @@ function renderSession() {
     <div id="cancel-zone"><button class="btn danger block" data-act="ses-cancel-ask">Descartar treino</button></div>
   </div>`;
 }
+function repCls(s) { const r = repRange(s.target); if (!r || r[0] === r[1] || s.reps === '' || s.reps == null) return ''; const v = n0(s.reps); return v < r[0] ? 'lo' : v > r[1] ? 'hi' : 'ok'; }
 function restPaint() {
   const bar = $('#restbar');
   if (!rest) { bar.hidden = true; return; }
@@ -679,14 +747,16 @@ function restPaint() {
 function finishSession() {
   const a = S.gym.active; a.name = $('#ses-name')?.value.trim() || a.name;
   const s = { id: a.id, date: a.date, name: a.name, durationSec: Math.round((Date.now() - a.start)/1000),
-    exercises: a.exercises.map(e => ({ name: e.name, note: e.note || '', sets: e.sets.filter(x => x.done || x.reps).map(x => ({ kg: n0(x.kg), reps: n0(x.reps), done: x.done ? 1 : 0 })) })).filter(e => e.sets.length),
+    day: a.day || '', obs: (a.obs || '').trim(),
+    exercises: a.exercises.map(e => ({ name: e.name, detail: e.detail || '', plan: e.plan || '', obs: e.obs ?? e.note ?? '', sets: e.sets.filter(x => x.done || x.reps).map(x => ({ kg: n0(x.kg), reps: n0(x.reps), done: x.done ? 1 : 0, ...(x.tag ? { tag: x.tag } : {}) })) })).filter(e => e.sets.length),
     cardio: a.cardio.filter(c => n0(c.min) || n0(c.km)).map(c => ({ type: c.type, min: n0(c.min), km: n0(c.km) })) };
   S.gym.sessions.push(s); S.gym.active = null; if (rest) pushRest(0); rest = null; persist('gym'); closeSession();
   toast(`Treino salvo: ${fmtDur(s.durationSec)} · ${Math.round(volume(s)).toLocaleString('pt-BR')} kg`);
 }
 function histSheet(s) {
   openSheet(`<div class="stack"><h2>${esc(s.name)}</h2><div class="small muted">${esc(longDate(s.date))} · ${fmtDur(s.durationSec)} · ${Math.round(volume(s)).toLocaleString('pt-BR')} kg</div>
-    ${s.exercises.map(e => `<div><b>${esc(e.name)}</b>${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ''}<div class="small muted num">${e.sets.map(x => `${x.kg} kg × ${x.reps}`).join(' · ')}</div></div>`).join('')}
+    ${s.obs ? `<div class="guide">${esc(s.obs)}</div>` : ''}
+    ${s.exercises.map(e => { const o = e.obs ?? e.note; return `<div><div class="row between"><b>${esc(e.name)}</b>${e.plan ? `<span class="small muted num">${esc(e.plan)}</span>` : ''}</div>${e.detail ? `<div class="small" style="color:var(--gym)">${esc(e.detail)}</div>` : ''}${o ? `<div class="exnote">${esc(o)}</div>` : ''}<div class="small muted num">${e.sets.map(x => [x.kg ? `${x.kg} kg` : '', x.reps ? `× ${x.reps}` : ''].filter(Boolean).join(' ') || '✓').join(' · ')}</div></div>`; }).join('')}
     ${(s.cardio||[]).map(c => `<div><b>${esc(c.type)}</b><div class="small muted num">${c.min} min${c.km ? ' · ' + c.km + ' km' : ''}</div></div>`).join('')}
     <div id="del-zone"><button class="btn danger block" data-act="ask-del" data-what="sess" data-id="${s.id}">Excluir do histórico</button></div></div>`);
 }
@@ -843,7 +913,8 @@ function summarySheet() {
     <div id="notif-zone">${notifSection()}</div>
     <div class="stack" style="gap:8px"><h2>Seus dados</h2>
       <p class="small muted" style="margin:0">Seus dados ficam guardados só neste celular, dentro do navegador. Faça um backup de vez em quando: se o celular for trocado ou os dados do navegador forem apagados, é o backup que traz tudo de volta.</p>
-      <div class="grid2"><button class="btn primary" data-act="export">Fazer backup</button><button class="btn" data-act="import">Restaurar backup</button></div>
+      <div class="grid2"><button class="btn primary" data-act="export">Fazer backup</button><button class="btn" data-act="import">Restaurar ou importar</button></div>
+      <p class="small muted" style="margin:0">Use <b>Restaurar ou importar</b> também para abrir um arquivo de plano (treino e dieta) que te mandaram.</p>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
       <div id="imp-zone"></div>
       <p class="small muted" style="margin:0" id="sync-note"></p></div>
@@ -852,12 +923,33 @@ function summarySheet() {
   $('#imp-file').addEventListener('change', onImportFile);
 }
 function exportJSON() { return JSON.stringify({ app: 'Glow Up', versao: 1, exportadoEm: new Date().toISOString(), resumoSemana: weekStats(), estado: { planner: S.planner, diet: S.diet, gym: { ...S.gym, active: null }, glow: S.glow } }, null, 2); }
-let pendingImport = null;
+let pendingImport = null, pendingPlan = null;
+// a "plano" file adds workout templates and meals (ids kept, so importing again updates them instead of duplicating)
+function applyPlan(p, replace) {
+  const clean = (list, fix) => list.filter(x => x && typeof x === 'object').map(x => fix({ ...x, id: String(x.id || uid()) }));
+  const tr = clean(p.tr, t => ({ ...t, name: String(t.name || 'Treino'), exercises: (Array.isArray(t.exercises) ? t.exercises : []).filter(e => e && e.name).map(e => ({ ...e, sets: Math.max(1, Math.round(n0(e.sets)) || 1), reps: normReps(e.reps) || '10', rest: Math.round(n0(e.rest)) || 60, kg: e.kg ?? '' })) }));
+  const rf = clean(p.rf, m => ({ ...m, name: String(m.name || 'Refeição'), time: String(m.time || ''), foods: String(m.foods || ''), note: String(m.note || ''), kcal: m.kcal ?? '', p: m.p ?? '', c: m.c ?? '', g: m.g ?? '' }));
+  const merge = (cur, add) => { const ids = new Set(add.map(x => x.id)); return [...cur.filter(x => !ids.has(x.id)), ...add]; };
+  if (tr.length) S.gym.templates = replace ? tr : merge(S.gym.templates, tr);
+  if (rf.length) S.diet.plan = replace ? rf : merge(S.diet.plan, rf);
+  if (p.nota) S.diet.planNote = p.nota;
+  persist();
+}
 function onImportFile(e) {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
   const r = new FileReader();
   r.onload = () => {
     let data = null; try { data = JSON.parse(r.result); } catch {}
+    if (data?.app === 'Glow Up' && data.tipo === 'plano') {
+      const tr = Array.isArray(data.treinos) ? data.treinos : [], rf = Array.isArray(data.refeicoes) ? data.refeicoes : [];
+      pendingPlan = { tr, rf, nota: typeof data.notaDieta === 'string' ? data.notaDieta : '' }; pendingImport = null;
+      const parts = [tr.length && `${tr.length} ${tr.length === 1 ? 'treino' : 'treinos'}`, rf.length && `${rf.length} ${rf.length === 1 ? 'refeição' : 'refeições'}`].filter(Boolean).join(' e ');
+      $('#imp-zone').innerHTML = `<div class="stack" style="gap:8px;background:var(--surface-2);border-radius:14px;padding:12px"><span class="small"><b>${esc(data.titulo || 'Plano')}</b><br>Este arquivo traz ${parts || 'um plano vazio'}. Seu histórico de treinos e o que você já marcou continuam.</span>
+        <button class="btn primary block" data-act="plan-add" data-mode="merge">Adicionar aos meus</button>
+        <button class="btn block" data-act="plan-add" data-mode="replace">Trocar meus treinos e refeições por estes</button>
+        <button class="btn ghost block" data-act="imp-no">Cancelar</button></div>`;
+      return;
+    }
     const st = data?.estado;
     if (!st || !st.planner || !st.diet || !st.gym || !st.glow) { $('#imp-zone').innerHTML = '<p class="small" style="color:var(--danger);margin:0">Este arquivo não é um backup do Glow Up. Escolha o arquivo glowup-backup-…json.</p>'; return; }
     pendingImport = st;
@@ -921,7 +1013,7 @@ const A = {
   'meal-new': () => mealSheet(null),
   'meal-edit': el => mealSheet(S.diet.plan.find(m => m.id === el.dataset.id)),
   'meal-save': el => {
-    const v = { name: $('#m-name').value.trim() || 'Refeição', time: $('#m-time').value, foods: $('#m-foods').value.trim() };
+    const v = { name: $('#m-name').value.trim() || 'Refeição', time: $('#m-time').value, foods: $('#m-foods').value.trim(), note: $('#m-note').value.trim() };
     ['kcal','p','c','g'].forEach(k => { const x = $('#m-' + k).value; v[k] = x === '' ? '' : n0(x); });
     if (el.dataset.id) Object.assign(S.diet.plan.find(m => m.id === el.dataset.id), v); else S.diet.plan.push({ id: uid(), ...v });
     persist('diet'); closeSheet(); toast('Plano atualizado');
@@ -940,14 +1032,18 @@ const A = {
     persist('diet'); closeSheet(); toast('Registrado no dia');
   },
   'goal-edit': () => goalSheet(),
+  'plan-note': () => openSheet(`<div class="stack"><h2>Observações do plano</h2>
+    <textarea class="input" id="pn-text" rows="6" placeholder="Ex.: nome da nutricionista, data do plano, orientações gerais">${esc(S.diet.planNote || '')}</textarea>
+    <button class="btn primary block" data-act="plan-note-save">Salvar</button></div>`),
+  'plan-note-save': () => { S.diet.planNote = $('#pn-text').value.trim(); persist('diet'); closeSheet(); },
   'goal-save': () => { ['kcal','p','c','g'].forEach(k => S.diet.goal[k] = Math.round(n0($('#gl-' + k).value))); persist('diet'); closeSheet(); },
   'tpl-new': () => tplSheet(null),
   'tpl-edit': el => tplSheet(S.gym.templates.find(t => t.id === el.dataset.id)),
-  'tpl-add-ex': () => { const list = readTplForm(); list.push({ name:'', sets:3, reps:12, kg:'', rest:60 }); $('#tp-ex').innerHTML = list.map(window._exRow).join(''); $('#tp-ex .exrow:last-child input').focus(); },
+  'tpl-add-ex': () => { const list = readTplForm(); list.push({ name:'', sets:3, reps:'8–12', kg:'', rest:60 }); $('#tp-ex').innerHTML = list.map(window._exRow).join(''); $('#tp-ex .exrow:last-child input').focus(); },
   'tpl-rm-ex': el => { const list = readTplForm(); list.splice(+el.dataset.i, 1); $('#tp-ex').innerHTML = list.map(window._exRow).join(''); },
   'tpl-move': el => { const list = readTplForm(), i = +el.dataset.i, j = i + (+el.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; $('#tp-ex').innerHTML = list.map(window._exRow).join(''); $(`#tp-ex .exrow[data-i="${j}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'tpl-save': () => {
-    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', exercises: readTplForm().filter(e => e.name) };
+    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', day: $('#tp-day').value.trim(), note: $('#tp-note').value.trim(), exercises: readTplForm().filter(e => e.name) };
     if (id) Object.assign(S.gym.templates.find(t => t.id === id), v); else S.gym.templates.push({ id: uid(), ...v });
     persist('gym'); closeSheet(); toast('Treino salvo');
   },
@@ -960,7 +1056,7 @@ const A = {
   'ses-cancel-yes': () => { S.gym.active = null; if (rest) pushRest(0); rest = null; persist('gym'); closeSession(); },
   'set-toggle': el => { const e = S.gym.active.exercises[+el.dataset.ei], s = e.sets[+el.dataset.si]; s.done = s.done ? 0 : 1;
     if (s.done && e.rest > 0) { rest = { end: Date.now() + e.rest * 1000, total: e.rest }; pushRest(rest.end); } persist('gym'); renderSession(); restPaint(); },
-  'set-add': el => { const e = S.gym.active.exercises[+el.dataset.ei], l = e.sets[e.sets.length-1]; e.sets.push({ kg: l?.kg ?? '', reps: l?.reps ?? 10, prev:'', done:0 }); persist('gym'); renderSession(); },
+  'set-add': el => { const e = S.gym.active.exercises[+el.dataset.ei], l = e.sets[e.sets.length-1]; e.sets.push({ kg: l?.kg ?? '', reps: l ? (repRange(l.target)?.[0] === repRange(l.target)?.[1] ? l.reps : '') : 10, target: l?.target || '', prev:'', done:0 }); persist('gym'); renderSession(); },
   'ex-move': el => { const x = S.gym.active.exercises, i = +el.dataset.ei, j = i + (+el.dataset.d); if (j < 0 || j >= x.length) return; [x[i], x[j]] = [x[j], x[i]]; persist('gym'); renderSession(); },
   'ex-rm': el => { S.gym.active.exercises.splice(+el.dataset.ei, 1); persist('gym'); renderSession(); },
   'ex-add': () => { const n = $('#new-ex').value.trim(); if (!n) { $('#new-ex').focus(); return; } S.gym.active.exercises.push({ name: n, rest: 60, sets: [{ kg:'', reps:12, prev:'', done:0 }, { kg:'', reps:12, prev:'', done:0 }, { kg:'', reps:12, prev:'', done:0 }] }); persist('gym'); renderSession(); },
@@ -1012,7 +1108,8 @@ const A = {
     function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); done(); toast('Backup baixado'); }
   },
   import: () => $('#imp-file').click(),
-  'imp-no': () => { pendingImport = null; $('#imp-zone').innerHTML = ''; },
+  'imp-no': () => { pendingImport = null; pendingPlan = null; $('#imp-zone').innerHTML = ''; },
+  'plan-add': el => { if (!pendingPlan) return; applyPlan(pendingPlan, el.dataset.mode === 'replace'); pendingPlan = null; closeSheet(); toast('Plano importado'); },
   'imp-yes': () => { if (!pendingImport) return; for (const k of SECTIONS) S[k] = pendingImport[k]; S.gym.active = null; pendingImport = null; persist(); closeSheet(); toast('Backup restaurado'); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el, e); } });
@@ -1020,7 +1117,9 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset?.ses || !S.gym.active) return; const a = S.gym.active, k = el.dataset.ses;
   if (k === 'kg' || k === 'reps') a.exercises[+el.dataset.ei].sets[+el.dataset.si][k] = el.value === '' ? '' : n0(el.value);
   if (k === 'rest') a.exercises[+el.dataset.ei].rest = Math.round(n0(el.value));
-  if (k === 'note') a.exercises[+el.dataset.ei].note = el.value.trim();
+  if (k === 'reps') el.className = repCls(a.exercises[+el.dataset.ei].sets[+el.dataset.si]);
+  if (k === 'obs') { const ex = a.exercises[+el.dataset.ei]; ex.obs = el.value.trim(); delete ex.note; }
+  if (k === 'sobs') a.obs = el.value.trim();
   if (k === 'ctype') a.cardio[+el.dataset.ci].type = el.value;
   if (k === 'cmin') a.cardio[+el.dataset.ci].min = el.value;
   if (k === 'ckm') a.cardio[+el.dataset.ci].km = el.value;
