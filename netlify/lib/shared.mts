@@ -1,4 +1,4 @@
-// Shared helpers for the Glow Up push functions.
+// Shared helpers for the Improve push functions.
 import webpush from "web-push";
 import { getStore } from "@netlify/blobs";
 

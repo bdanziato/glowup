@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Glow Up</title>
+<title>Improve</title>
 <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C0B09" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Glow Up">
+<meta name="apple-mobile-web-app-title" content="Improve">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png?v=3" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
@@ -873,7 +873,7 @@ function notifSection() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const head = perm === 'granted' ? (S.meta.push ? '<p class="small" style="margin:0;color:var(--diet)">Ativadas, inclusive com o app fechado.</p><button class="link" style="text-align:left" data-act="notif-test">Enviar um aviso de teste</button>'
       : `<p class="small" style="margin:0;color:var(--diet)">Ativadas enquanto o app está aberto.</p>${pushSupported() ? '<button class="btn primary block" data-act="notif-ask">Ativar também com o app fechado</button>' : ''}`)
-    : perm === 'denied' ? '<p class="small muted" style="margin:0">As notificações foram bloqueadas. Para liberar, vá nos Ajustes do celular → Notificações → Glow Up.</p>'
+    : perm === 'denied' ? '<p class="small muted" style="margin:0">As notificações foram bloqueadas. Para liberar, vá nos Ajustes do celular → Notificações → Improve.</p>'
     : perm === 'unsupported' ? `<p class="small muted" style="margin:0">${standalone ? 'Este celular não oferece notificações para apps da web.' : 'No iPhone, as notificações só funcionam com o app instalado na tela de início (Compartilhar → Adicionar à Tela de Início). Depois abra pelo ícone e volte aqui.'}</p>`
     : '<button class="btn primary block" data-act="notif-ask">Ativar notificações</button>';
   return `<div class="stack" style="gap:8px"><h2>Notificações</h2>${head}
@@ -922,7 +922,7 @@ function summarySheet() {
   $('#sync-note').textContent = S.meta.lastBackup ? 'Último backup: ' + new Date(S.meta.lastBackup).toLocaleDateString('pt-BR') : 'Nenhum backup feito ainda.';
   $('#imp-file').addEventListener('change', onImportFile);
 }
-function exportJSON() { return JSON.stringify({ app: 'Glow Up', versao: 1, exportadoEm: new Date().toISOString(), resumoSemana: weekStats(), estado: { planner: S.planner, diet: S.diet, gym: { ...S.gym, active: null }, glow: S.glow } }, null, 2); }
+function exportJSON() { return JSON.stringify({ app: 'Improve', versao: 1, exportadoEm: new Date().toISOString(), resumoSemana: weekStats(), estado: { planner: S.planner, diet: S.diet, gym: { ...S.gym, active: null }, glow: S.glow } }, null, 2); }
 let pendingImport = null, pendingPlan = null;
 // a "plano" file adds workout templates and meals (ids kept, so importing again updates them instead of duplicating)
 function applyPlan(p, replace) {
@@ -940,7 +940,7 @@ function onImportFile(e) {
   const r = new FileReader();
   r.onload = () => {
     let data = null; try { data = JSON.parse(r.result); } catch {}
-    if (data?.app === 'Glow Up' && data.tipo === 'plano') {
+    if (['Improve', 'Glow Up'].includes(data?.app) && data.tipo === 'plano') {
       const tr = Array.isArray(data.treinos) ? data.treinos : [], rf = Array.isArray(data.refeicoes) ? data.refeicoes : [];
       pendingPlan = { tr, rf, nota: typeof data.notaDieta === 'string' ? data.notaDieta : '' }; pendingImport = null;
       const parts = [tr.length && `${tr.length} ${tr.length === 1 ? 'treino' : 'treinos'}`, rf.length && `${rf.length} ${rf.length === 1 ? 'refeição' : 'refeições'}`].filter(Boolean).join(' e ');
@@ -951,7 +951,7 @@ function onImportFile(e) {
       return;
     }
     const st = data?.estado;
-    if (!st || !st.planner || !st.diet || !st.gym || !st.glow) { $('#imp-zone').innerHTML = '<p class="small" style="color:var(--danger);margin:0">Este arquivo não é um backup do Glow Up. Escolha o arquivo glowup-backup-…json.</p>'; return; }
+    if (!st || !st.planner || !st.diet || !st.gym || !st.glow) { $('#imp-zone').innerHTML = '<p class="small" style="color:var(--danger);margin:0">Este arquivo não é um backup do Improve. Escolha o arquivo improve-backup-…json (ou glowup-backup-…json).</p>'; return; }
     pendingImport = st;
     const when = data.exportadoEm ? new Date(data.exportadoEm).toLocaleString('pt-BR') : 'data desconhecida';
     $('#imp-zone').innerHTML = `<div class="confirm"><span class="small grow">Restaurar o backup de ${esc(when)}? Os dados atuais deste celular serão substituídos.</span><button class="btn ghost" data-act="imp-no">Cancelar</button><button class="btn primary" data-act="imp-yes">Restaurar</button></div>`;
@@ -1089,7 +1089,7 @@ const A = {
     try { if (Notification.permission !== 'granted') await Notification.requestPermission(); } catch {}
     if (notifOn()) {
       let ok = false; try { ok = await enablePush(); } catch (e) { console.error(e); }
-      if (!ok) { notify('Glow Up', 'Pronto! Você vai receber os avisos enquanto o app estiver aberto.', 'hello'); toast('Não consegui ativar com o app fechado. Os avisos funcionam com o app aberto.'); checkReminders(); }
+      if (!ok) { notify('Improve', 'Pronto! Você vai receber os avisos enquanto o app estiver aberto.', 'hello'); toast('Não consegui ativar com o app fechado. Os avisos funcionam com o app aberto.'); checkReminders(); }
     }
     if ($('#notif-zone')) $('#notif-zone').innerHTML = notifSection();
   },
@@ -1099,11 +1099,11 @@ const A = {
   'notif-lead': el => { S.meta.notif.lead = +el.dataset.v; saveLocal(); schedulePushSync(); $('#notif-zone').innerHTML = notifSection(); },
   'notif-water': el => { S.meta.notif.waterEvery = +el.dataset.v; saveLocal(); schedulePushSync(); $('#notif-zone').innerHTML = notifSection(); },
   export: () => {
-    const data = exportJSON(), name = `glowup-backup-${today()}.json`;
+    const data = exportJSON(), name = `improve-backup-${today()}.json`;
     const file = new File([data], name, { type: 'application/json' });
     const done = () => { S.meta.lastBackup = new Date().toISOString(); saveLocal(); if (!$('#sheet').hidden) { const n = $('#sync-note'); if (n) n.textContent = 'Último backup: hoje'; } else render(); };
     if (navigator.canShare?.({ files: [file] })) {
-      navigator.share({ files: [file], title: 'Backup Glow Up' }).then(() => { done(); toast('Backup salvo'); }).catch(err => { if (err?.name !== 'AbortError') download(); });
+      navigator.share({ files: [file], title: 'Backup Improve' }).then(() => { done(); toast('Backup salvo'); }).catch(err => { if (err?.name !== 'AbortError') download(); });
     } else download();
     function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); done(); toast('Backup baixado'); }
   },

@@ -20,7 +20,7 @@ export default async (req: Request) => {
       if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) return Response.json({ error: "bad subscription" }, { status: 400 });
       const prev = (await s.get(`dev/${id}`, { type: "json" })) as any;
       await s.setJSON(`dev/${id}`, { ...(prev || {}), sub, tz: String(body.tz || "America/Sao_Paulo"), schedule: body.schedule || prev?.schedule || null, updatedAt: Date.now() });
-      if (body.test) { vapid(); await send(sub, { title: "Glow Up", body: "Pronto! Os avisos vão chegar mesmo com o app fechado.", tag: "hello" }); }
+      if (body.test) { vapid(); await send(sub, { title: "Improve", body: "Pronto! Os avisos vão chegar mesmo com o app fechado.", tag: "hello" }); }
       return Response.json({ ok: true });
     }
     case "sync": {

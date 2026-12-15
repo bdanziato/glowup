@@ -1,6 +1,6 @@
-# Glow Up
+# Improve
 
-App de rotina para celular (PWA): Planner, Dieta, Treino e Glow Up.
+App de rotina para celular (PWA): Planner, Dieta, Treino e Glow Up (rotina de cuidados).
 
 - Site: https://glowup-planner.netlify.app
 - O app fica em `public/` (HTML, CSS e JS puros, sem build).
