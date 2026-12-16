@@ -256,6 +256,7 @@ textarea.input{min-height:70px;resize:vertical}
       <div class="eyebrow"><span class="sync" id="sync" title="Salvando neste aparelho"></span><span id="today-lbl"></span></div>
       <h1 id="title">Planner</h1>
     </div>
+    <button class="iconbtn" data-act="notif-open" aria-label="Notificações"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
     <button class="iconbtn" data-act="summary" aria-label="Resumo da semana"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
   </header>
   <main id="view" class="stack"></main>
@@ -1102,6 +1103,7 @@ const A = {
     persist('glow'); closeSheet(); toast('Rotina atualizada');
   },
   summary: () => summarySheet(),
+  'notif-open': () => openSheet(`<div id="notif-zone">${notifSection()}</div>`),
   'plan-import': () => {
     openSheet(`<div class="stack"><h2>Importar plano</h2>
       <p class="small muted" style="margin:0">Escolha o arquivo de plano (.json) que você recebeu. Ele traz os treinos e as refeições prontos. Depois você pode editar tudo em <b>Editar</b>, e seu histórico continua.</p>
