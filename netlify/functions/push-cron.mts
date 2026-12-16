@@ -1,4 +1,4 @@
-// Runs every minute (UTC cron "* * * * *"): sends task, water and rest-timer reminders.
+// Runs every minute (UTC cron "* * * * *"): sends task, meal, workout, water and rest-timer reminders.
 import type { Config } from "@netlify/functions";
 import { store, vapid, send, localNow, hm } from "../lib/shared.mts";
 
@@ -25,6 +25,35 @@ export default async () => {
       if (!sent[key] && min >= start - lead && min <= start + 15) {
         sent[key] = Date.now();
         out.push({ title: t.title, body: (lead && min < start ? `Começa às ${t.time}` : `Agora: ${t.time}`) + (t.end ? `–${t.end}` : ""), tag: key });
+      }
+    }
+    // meals: at the plan time, and once more 30 min later if still not marked as eaten
+    if (sch.meals?.on) {
+      const eaten = new Set(sch.meals.eaten?.[date] || []);
+      for (const m of sch.meals.items || []) {
+        const at = hm(m.time); if (at == null || eaten.has(m.id)) continue;
+        for (const [k, t] of [[1, at], [2, at + 30]] as const) {
+          const key = `meal:${m.id}:${k}:${date}`;
+          if (sent[key] || min < t || min > t + 15) continue;
+          sent[key] = Date.now();
+          out.push(k === 1
+            ? { title: `Hora de comer: ${m.name} 🍽️`, body: `${m.time}${m.foods ? " · " + m.foods : ""}`, tag: `meal:${m.id}` }
+            : { title: `Ainda não marcou: ${m.name}`, body: "Já comeu? Marque na aba Dieta.", tag: `meal:${m.id}` });
+        }
+      }
+    }
+    // workout of the day: at its time, and again 30 min later if not started
+    if (sch.gym?.on && !(sch.gym.done || []).includes(date)) {
+      for (const w of sch.gym.items || []) {
+        const at = hm(w.time); if (w.date !== date || at == null) continue;
+        for (const [k, t] of [[1, at], [2, at + 30]] as const) {
+          const key = `gym:${w.id}:${k}:${date}`;
+          if (sent[key] || min < t || min > t + 15) continue;
+          sent[key] = Date.now();
+          out.push(k === 1
+            ? { title: `Hora do treino: ${w.name} 💪`, body: `${w.time} · ${w.n} ${w.n === 1 ? "exercício" : "exercícios"}`, tag: "gym" }
+            : { title: `Bora treinar? ${w.name}`, body: "Você ainda não começou o treino de hoje.", tag: "gym" });
+        }
       }
     }
     // water: on the hour, every N hours after 8h, until 22h, while under the goal

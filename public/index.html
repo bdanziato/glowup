@@ -300,7 +300,8 @@ const repRange = r => { r = normReps(r); let m = r.match(/^(\d+)–(\d+)$/); if 
 const scheme = e => `${e.sets}×${normReps(e.reps)}${e.xsets ? ` + ${e.xsets}×${normReps(e.xreps || e.reps)}` : ''}`;
 const schemeHTML = e => `<span class="scheme num"><i>${e.sets}×</i>${esc(normReps(e.reps))}${e.xsets ? ` <i>+ ${e.xsets}×</i>${esc(normReps(e.xreps || e.reps))}` : ''}</span>`;
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const dayIsToday = day => !!day && fold(day).includes(fold(DOWL[new Date().getDay()]));
+const dayMatches = (day, d) => !!day && fold(day).includes(fold(DOWL[parse(d).getDay()]));
+const dayIsToday = day => dayMatches(day, today());
 const isUrl = u => /^https?:\/\/\S+$/i.test(String(u || '').trim());
 // diet foods: one item per line; a line ending in ":" is a group title (ex.: "Carboidrato (escolha um):")
 function foodsHTML(text) {
@@ -350,7 +351,7 @@ S.meta = S.meta || {};
 // migrate: water used to be stored as 250 ml cups
 if (!S.diet.waterMl) { S.diet.waterMl = {}; for (const d in (S.diet.water || {})) S.diet.waterMl[d] = (S.diet.water[d] || 0) * 250; }
 if (!S.diet.waterCfg) S.diet.waterCfg = { unit: 250, goal: 2000 };
-S.meta.notif = Object.assign({ tasks: true, lead: 10, water: true, waterEvery: 2, rest: true }, S.meta.notif || {});
+S.meta.notif = Object.assign({ tasks: true, lead: 10, water: true, waterEvery: 2, rest: true, meals: true, gym: true }, S.meta.notif || {});
 S.meta.notified = S.meta.notified || {};
 let saveOk = true;
 function saveLocal() {
@@ -588,7 +589,7 @@ function vGym() {
   ${a ? `<button class="active-banner" data-act="ses-open">${I.play.replace('<svg','<svg width="26" height="26"')}<div class="grow"><b>${esc(a.name)}</b><div class="small" style="opacity:.85">Treino em andamento · <span class="num" id="banner-el">${fmtClock((Date.now() - a.start)/1000)}</span></div></div><span>Continuar</span></button>` : ''}
   <div class="card"><div class="stat3"><div><b class="num">${wk.length}</b><span>treinos na semana</span></div><div><b class="num">${fmtDur(wk.reduce((x, s) => x + s.durationSec, 0))}</b><span>tempo total</span></div><div><b class="num">${Math.round(wk.reduce((x, s) => x + volume(s), 0)).toLocaleString('pt-BR')}</b><span>kg levantados</span></div></div></div>
   <div class="row between"><h2>Meus treinos</h2><div class="row" style="gap:14px"><button class="link" data-act="plan-import">Importar plano</button><button class="link" data-act="tpl-new">+ Novo treino</button></div></div>
-  ${S.gym.templates.map(t => `<div class="card tpl"><div class="row between"><div>${t.day ? `<div class="dayline ${dayIsToday(t.day) ? 'today' : ''}">${esc(t.day)}${dayIsToday(t.day) ? ' · hoje' : ''} · ${t.exercises.length} ${t.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>` : ''}<b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
+  ${S.gym.templates.map(t => `<div class="card tpl"><div class="row between"><div>${t.day ? `<div class="dayline ${dayIsToday(t.day) ? 'today' : ''}">${esc(t.day)}${t.time ? ' às ' + esc(t.time) : ''}${dayIsToday(t.day) ? ' · hoje' : ''} · ${t.exercises.length} ${t.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>` : ''}<b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
     <div class="names">${t.exercises.map(e => `${esc(e.name)} <span class="num">${esc(scheme(e))}</span>`).join(' · ')}</div>
     ${t.note ? `<div class="exnote">${esc(t.note)}</div>` : ''}
     <button class="btn primary" style="background:var(--gym);color:var(--surface)" data-act="ses-start" data-id="${t.id}" ${a ? 'disabled style="opacity:.5"' : ''}>${I.play} Iniciar treino</button></div>`).join('')}
@@ -651,8 +652,9 @@ function tplSheet(t) {
     <button class="navbtn" data-act="tpl-move" data-i="${i}" data-d="-1" aria-label="Subir exercício" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${I.up}</button>
     <button class="navbtn" data-act="tpl-move" data-i="${i}" data-d="1" aria-label="Descer exercício" ${all && i === all.length - 1 ? 'disabled style="opacity:.3"' : ''}>${I.down}</button></div></div>`;
   openSheet(`<div class="stack" id="tpl-form" data-id="${isNew ? '' : t.id}"><h2>${isNew ? 'Novo treino' : 'Editar treino'}</h2>
-    <div class="grid2"><div class="field"><label for="tp-name">Nome do treino</label><input class="input" id="tp-name" value="${esc(t.name)}" placeholder="Ex.: Treino C — Glúteos"></div>
-    <div class="field"><label for="tp-day">Dia</label><input class="input" id="tp-day" value="${esc(t.day || '')}" placeholder="Ex.: Segunda"></div></div>
+    <div class="field"><label for="tp-name">Nome do treino</label><input class="input" id="tp-name" value="${esc(t.name)}" placeholder="Ex.: Treino C — Glúteos"></div>
+    <div class="grid2"><div class="field"><label for="tp-day">Dia</label><input class="input" id="tp-day" value="${esc(t.day || '')}" placeholder="Ex.: Segunda e quinta"></div>
+    <div class="field"><label for="tp-time">Horário</label><input class="input" type="time" id="tp-time" value="${esc(t.time || '')}"></div></div>
     <div class="field"><label for="tp-note">Observações do treino</label><textarea class="input" id="tp-note" rows="2" placeholder="Orientações gerais deste treino">${esc(t.note || '')}</textarea></div>
     <p class="small muted" style="margin:0">Reps aceita faixa: <b>6–10</b> quer dizer de 6 a 10 repetições. Na hora do treino você anota quantas fez.</p>
     <div class="stack" id="tp-ex" style="gap:8px">${t.exercises.map(exRow).join('')}</div>
@@ -804,6 +806,9 @@ async function notify(title, body, tag) {
   try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch {}
   try { new Notification(title, opts); } catch {}
 }
+// workouts planned for a date (weekday in "Dia" and a time set) and whether one was started or done that day
+const gymOn = d => S.gym.templates.filter(w => w.time && dayMatches(w.day, d));
+const gymDoneOn = d => S.gym.sessions.some(x => x.date === d) || S.gym.active?.date === d;
 function checkReminders() {
   if (!notifOn() || S.meta.push) return;
   const n = S.meta.notif, t = today(), now = hmToMin(nowHM()), sent = S.meta.notified; let changed = false;
@@ -813,6 +818,15 @@ function checkReminders() {
     if (x.done || m == null || sent[key]) continue;
     if (now >= m - n.lead && now <= m + 30) { sent[key] = 1; changed = true; notify(x.title, (n.lead && now < m ? `Começa às ${x.time}` : `Agora: ${x.time}`) + (x.end ? `–${x.end}` : ''), key); }
   }
+  // meals: at the plan time, and once more 30 min later if not marked as eaten
+  if (n.meals) { const eaten = S.diet.log[t] || {};
+    for (const m of S.diet.plan) { const mm = hmToMin(m.time); if (mm == null || eaten[m.id]) continue;
+      for (const [k, at] of [[1, mm], [2, mm + 30]]) { const key = `meal:${m.id}:${k}:${t}`;
+        if (!sent[key] && now >= at && now <= at + 15) { sent[key] = 1; changed = true; notify(k === 1 ? `Hora de comer: ${m.name} 🍽️` : `Ainda não marcou: ${m.name}`, k === 1 ? `${m.time} · ${foodsLine(m.foods) || 'Veja o plano na aba Dieta'}` : 'Já comeu? Marque na aba Dieta.', 'meal:' + m.id); } } } }
+  // workout of the day: at its time, and again 30 min later if not started
+  if (n.gym && !gymDoneOn(t)) for (const w of gymOn(t)) { const wm = hmToMin(w.time);
+    for (const [k, at] of [[1, wm], [2, wm + 30]]) { const key = `gym:${w.id}:${k}:${t}`;
+      if (!sent[key] && now >= at && now <= at + 15) { sent[key] = 1; changed = true; notify(k === 1 ? `Hora do treino: ${w.name} 💪` : `Bora treinar? ${w.name}`, k === 1 ? `${w.time} · ${w.exercises.length} ${w.exercises.length === 1 ? "exercício" : "exercícios"}` : 'Você ainda não começou o treino de hoje.', 'gym'); } } }
   if (n.water && now >= 8 * 60 && now <= 22 * 60) {
     const ml = S.diet.waterMl[t] || 0, goal = S.diet.waterCfg.goal, last = sent['water:' + t] || 0;
     if (ml < goal && Date.now() - last >= n.waterEvery * 3600e3) {
@@ -835,6 +849,8 @@ function pushSchedule() {
   return {
     tasks: { on: !!n.tasks, lead: n.lead, items: S.planner.tasks.filter(x => days.includes(x.date) && x.time && !x.done).slice(0, 200).map(x => ({ id: x.id, date: x.date, time: x.time, end: x.end || '', title: x.title.slice(0, 120) })) },
     water: { on: !!n.water, every: n.waterEvery, goal: S.diet.waterCfg.goal, ml: { [t]: S.diet.waterMl[t] || 0 } },
+    meals: { on: !!n.meals, items: S.diet.plan.filter(m => m.time).slice(0, 30).map(m => ({ id: m.id, time: m.time, name: m.name.slice(0, 60), foods: foodsLine(m.foods).slice(0, 120) })), eaten: { [t]: Object.keys(S.diet.log[t] || {}) } },
+    gym: { on: !!n.gym, items: days.flatMap(d => gymOn(d).map(w => ({ id: w.id, date: d, time: w.time, name: w.name.slice(0, 60), n: w.exercises.length }))).slice(0, 30), done: days.filter(gymDoneOn) },
     rest: !!n.rest,
   };
 }
@@ -882,8 +898,10 @@ function notifSection() {
     <div class="chips" style="padding:4px 0 8px">${[0,10,30,60].map(v => `<button data-act="notif-lead" data-v="${v}" aria-pressed="${n.lead===v}">${v ? v + ' min antes' : 'Na hora'}</button>`).join('')}</div>
     ${sw('water', 'Beber água', `A cada ${n.waterEvery} h, das 8h às 22h, até bater a meta`)}
     <div class="chips" style="padding:4px 0 8px">${[1,2,3].map(v => `<button data-act="notif-water" data-v="${v}" aria-pressed="${n.waterEvery===v}" style="--c:var(--gym)">a cada ${v} h</button>`).join('')}</div>
+    ${sw('meals', 'Refeições', 'No horário de cada refeição do plano, e de novo 30 min depois se não marcar')}
+    ${sw('gym', 'Treino', 'No horário do treino do dia, e de novo 30 min depois se não começar')}
     ${sw('rest', 'Fim do descanso no treino', 'Avisa se você saiu do app durante o descanso')}</div>
-    <p class="small muted" style="margin:0">${S.meta.push ? 'Para avisar com o app fechado, os horários das tarefas dos próximos 3 dias e a meta de água ficam guardados também no servidor do app. O resto dos seus dados continua só neste celular.' : 'Sem a opção "com o app fechado", os avisos só chegam enquanto o app está aberto ou foi minimizado há pouco.'}</p>
+    <p class="small muted" style="margin:0">${S.meta.push ? 'Para avisar com o app fechado, os horários das tarefas, refeições e treinos dos próximos dias e a meta de água ficam guardados também no servidor do app. O resto dos seus dados continua só neste celular.' : 'Sem a opção "com o app fechado", os avisos só chegam enquanto o app está aberto ou foi minimizado há pouco.'}</p>
     ${S.meta.push ? '<button class="link" style="text-align:left" data-act="notif-off">Desligar avisos com o app fechado</button>' : ''}</div>`;
 }
 
@@ -1043,7 +1061,7 @@ const A = {
   'tpl-rm-ex': el => { const list = readTplForm(); list.splice(+el.dataset.i, 1); $('#tp-ex').innerHTML = list.map(window._exRow).join(''); },
   'tpl-move': el => { const list = readTplForm(), i = +el.dataset.i, j = i + (+el.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; $('#tp-ex').innerHTML = list.map(window._exRow).join(''); $(`#tp-ex .exrow[data-i="${j}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'tpl-save': () => {
-    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', day: $('#tp-day').value.trim(), note: $('#tp-note').value.trim(), exercises: readTplForm().filter(e => e.name) };
+    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', day: $('#tp-day').value.trim(), time: $('#tp-time').value, note: $('#tp-note').value.trim(), exercises: readTplForm().filter(e => e.name) };
     if (id) Object.assign(S.gym.templates.find(t => t.id === id), v); else S.gym.templates.push({ id: uid(), ...v });
     persist('gym'); closeSheet(); toast('Treino salvo');
   },
