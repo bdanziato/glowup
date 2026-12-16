@@ -808,7 +808,15 @@ async function notify(title, body, tag) {
   try { new Notification(title, opts); } catch {}
 }
 // workouts planned for a date (weekday in "Dia" and a time set) and whether one was started or done that day
-const gymOn = d => S.gym.templates.filter(w => w.time && dayMatches(w.day, d));
+const gymOn = d => S.gym.templates.filter(w => dayMatches(w.day, d));
+// hourly workout reminder at :30; returns the slot to fire now (or null)
+function gymNote(ws, now) {
+  if (!ws.length || now % 60 < 30 || now % 60 > 44) return null;
+  const slot = now - now % 60 + 30, start = Math.min(...ws.map(w => hmToMin(w.time) ?? 8 * 60));
+  if (slot < start || slot > 22 * 60 + 30) return null;
+  const first = slot - 60 < start, names = ws.map(w => w.name).join(' + ');
+  return { slot, title: first ? `Hora do treino: ${names} 💪` : `Bora treinar? ${names}`, body: first ? 'Toque em Iniciar treino na aba Treino.' : 'Você ainda não começou o treino de hoje.' };
+}
 const gymDoneOn = d => S.gym.sessions.some(x => x.date === d) || S.gym.active?.date === d;
 function checkReminders() {
   if (!notifOn() || S.meta.push) return;
@@ -824,10 +832,8 @@ function checkReminders() {
     for (const m of S.diet.plan) { const mm = hmToMin(m.time); if (mm == null || eaten[m.id]) continue;
       for (const [k, at] of [[1, mm], [2, mm + 30]]) { const key = `meal:${m.id}:${k}:${t}`;
         if (!sent[key] && now >= at && now <= at + 15) { sent[key] = 1; changed = true; notify(k === 1 ? `Hora de comer: ${m.name} 🍽️` : `Ainda não marcou: ${m.name}`, k === 1 ? `${m.time} · ${foodsLine(m.foods) || 'Veja o plano na aba Dieta'}` : 'Já comeu? Marque na aba Dieta.', 'meal:' + m.id); } } } }
-  // workout of the day: at its time, and again 30 min later if not started
-  if (n.gym && !gymDoneOn(t)) for (const w of gymOn(t)) { const wm = hmToMin(w.time);
-    for (const [k, at] of [[1, wm], [2, wm + 30]]) { const key = `gym:${w.id}:${k}:${t}`;
-      if (!sent[key] && now >= at && now <= at + 15) { sent[key] = 1; changed = true; notify(k === 1 ? `Hora do treino: ${w.name} 💪` : `Bora treinar? ${w.name}`, k === 1 ? `${w.time} · ${w.exercises.length} ${w.exercises.length === 1 ? "exercício" : "exercícios"}` : 'Você ainda não começou o treino de hoje.', 'gym'); } } }
+  // workout of the day: every hour at :30 (water goes on the hour), from the workout time (or 8h) until 22h30, until the session is started
+  if (n.gym && !gymDoneOn(t)) { const g = gymNote(gymOn(t), now); if (g && !sent[`gym:${g.slot}:${t}`]) { sent[`gym:${g.slot}:${t}`] = 1; changed = true; notify(g.title, g.body, 'gym'); } }
   if (n.water && now >= 8 * 60 && now <= 22 * 60) {
     const ml = S.diet.waterMl[t] || 0, goal = S.diet.waterCfg.goal, last = sent['water:' + t] || 0;
     if (ml < goal && Date.now() - last >= n.waterEvery * 3600e3) {
@@ -851,7 +857,7 @@ function pushSchedule() {
     tasks: { on: !!n.tasks, lead: n.lead, items: S.planner.tasks.filter(x => days.includes(x.date) && x.time && !x.done).slice(0, 200).map(x => ({ id: x.id, date: x.date, time: x.time, end: x.end || '', title: x.title.slice(0, 120) })) },
     water: { on: !!n.water, every: n.waterEvery, goal: S.diet.waterCfg.goal, ml: { [t]: S.diet.waterMl[t] || 0 } },
     meals: { on: !!n.meals, items: S.diet.plan.filter(m => m.time).slice(0, 30).map(m => ({ id: m.id, time: m.time, name: m.name.slice(0, 60), foods: foodsLine(m.foods).slice(0, 120) })), eaten: { [t]: Object.keys(S.diet.log[t] || {}) } },
-    gym: { on: !!n.gym, items: days.flatMap(d => gymOn(d).map(w => ({ id: w.id, date: d, time: w.time, name: w.name.slice(0, 60), n: w.exercises.length }))).slice(0, 30), done: days.filter(gymDoneOn) },
+    gym: { on: !!n.gym, items: days.flatMap(d => gymOn(d).map(w => ({ id: w.id, date: d, time: w.time || '', name: w.name.slice(0, 60), n: w.exercises.length }))).slice(0, 30), done: days.filter(gymDoneOn) },
     rest: !!n.rest,
   };
 }
@@ -900,7 +906,7 @@ function notifSection() {
     ${sw('water', 'Beber água', `A cada ${n.waterEvery} h, das 8h às 22h, até bater a meta`)}
     <div class="chips" style="padding:4px 0 8px">${[1,2,3].map(v => `<button data-act="notif-water" data-v="${v}" aria-pressed="${n.waterEvery===v}" style="--c:var(--gym)">a cada ${v} h</button>`).join('')}</div>
     ${sw('meals', 'Refeições', 'No horário de cada refeição do plano, e de novo 30 min depois se não marcar')}
-    ${sw('gym', 'Treino', 'No horário do treino do dia, e de novo 30 min depois se não começar')}
+    ${sw('gym', 'Treino', 'De hora em hora (no meio da hora) a partir do horário do treino do dia, até você iniciar o treino')}
     ${sw('rest', 'Fim do descanso no treino', 'Avisa se você saiu do app durante o descanso')}</div>
     <p class="small muted" style="margin:0">${S.meta.push ? 'Para avisar com o app fechado, os horários das tarefas, refeições e treinos dos próximos dias e a meta de água ficam guardados também no servidor do app. O resto dos seus dados continua só neste celular.' : 'Sem a opção "com o app fechado", os avisos só chegam enquanto o app está aberto ou foi minimizado há pouco.'}</p>
     ${S.meta.push ? '<button class="link" style="text-align:left" data-act="notif-off">Desligar avisos com o app fechado</button>' : ''}</div>`;

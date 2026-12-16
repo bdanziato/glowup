@@ -42,17 +42,17 @@ export default async () => {
         }
       }
     }
-    // workout of the day: at its time, and again 30 min later if not started
+    // workout of the day: every hour at :30 (water goes on the hour), from the workout time (or 8h) until 22h30, until the session is started
     if (sch.gym?.on && !(sch.gym.done || []).includes(date)) {
-      for (const w of sch.gym.items || []) {
-        const at = hm(w.time); if (w.date !== date || at == null) continue;
-        for (const [k, t] of [[1, at], [2, at + 30]] as const) {
-          const key = `gym:${w.id}:${k}:${date}`;
-          if (sent[key] || min < t || min > t + 15) continue;
+      const ws = (sch.gym.items || []).filter((w: any) => w.date === date);
+      if (ws.length && min % 60 >= 30 && min % 60 < 45) {
+        const slot = min - (min % 60) + 30, start = Math.min(...ws.map((w: any) => hm(w.time) ?? 8 * 60)), key = `gym:${slot}:${date}`;
+        if (slot >= start && slot <= 22 * 60 + 30 && !sent[key]) {
           sent[key] = Date.now();
-          out.push(k === 1
-            ? { title: `Hora do treino: ${w.name} 💪`, body: `${w.time} · ${w.n} ${w.n === 1 ? "exercício" : "exercícios"}`, tag: "gym" }
-            : { title: `Bora treinar? ${w.name}`, body: "Você ainda não começou o treino de hoje.", tag: "gym" });
+          const first = slot - 60 < start, names = ws.map((w: any) => w.name).join(" + ");
+          out.push(first
+            ? { title: `Hora do treino: ${names} 💪`, body: "Toque em Iniciar treino na aba Treino.", tag: "gym" }
+            : { title: `Bora treinar? ${names}`, body: "Você ainda não começou o treino de hoje.", tag: "gym" });
         }
       }
     }
