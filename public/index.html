@@ -189,6 +189,11 @@ details.more[open] summary{margin-bottom:8px}
 /* gym */
 .tpl{display:flex;flex-direction:column;gap:8px}
 .tpl .names{font-size:13px;color:var(--muted)}
+.tpl-next{box-shadow:0 0 0 2px var(--gym)}
+.tpl-done{opacity:.72}
+.tpl-extra{border:1px dashed var(--line);box-shadow:none}
+.btn.done-ok{background:var(--gym);color:var(--surface)}
+.btn:disabled{opacity:.85}
 .active-banner{display:flex;align-items:center;gap:12px;width:100%;background:var(--gym);color:var(--surface);border-radius:16px;padding:12px 14px;text-align:left}
 .active-banner b{font-family:var(--f-display);font-size:17px}
 .big-clock{font-family:var(--f-display);font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;text-align:center}
@@ -582,23 +587,55 @@ function goalSheet() {
 /* ---------- GYM ---------- */
 const sw = { mode:'sw', running:false, start:0, acc:0, laps:[], it:null, iv:{ work:40, rest:20, rounds:8, phase:'work', round:1, end:0, running:false } };
 function weekSessions() { const ws = weekStart(today()); return S.gym.sessions.filter(s => s.date >= ws && s.date <= addDays(ws, 6)); }
+// "Sequência da semana" (Upper/Lower…): done in order whenever possible, Monday to Sunday. "Extra" (Cardio, Pliometria…): optional, just tick when done.
+const isExtra = t => t.kind ? t.kind === 'extra' : /cardio|pliometr/.test(fold(t.name));
+const mainTpls = () => S.gym.templates.filter(t => !isExtra(t));
+const extraTpls = () => S.gym.templates.filter(isExtra);
+const sesTpl = s => S.gym.templates.find(t => s.tplId ? t.id === s.tplId : t.name === s.name);
+// a session counts as a "real" workout unless it belongs to an extra (free workouts count)
+const sesIsMain = s => { const t = sesTpl(s); return t ? !isExtra(t) : !/cardio|pliometr/.test(fold(s.name)); };
+// main workouts already done in the week of d (until d): tplId -> date
+function seqDone(d) {
+  const ws = weekStart(d), done = {};
+  for (const s of [...S.gym.sessions].sort((a, b) => a.date.localeCompare(b.date))) if (s.date >= ws && s.date <= d) { const t = sesTpl(s); if (t && !isExtra(t) && !done[t.id]) done[t.id] = s.date; }
+  return done;
+}
+// the next workout of the sequence that still has no "ok" this week
+const nextMain = d => { const done = seqDone(d); return mainTpls().find(t => !done[t.id]) || null; };
+const ddm = d => `${DOW[parse(d).getDay()]} ${parse(d).getDate()}/${parse(d).getMonth()+1}`;
+function quickExtra(id) {
+  const t = S.gym.templates.find(x => x.id === id), d = today(); if (!t) return;
+  const q = S.gym.sessions.findIndex(s => s.quick && s.tplId === id && s.date === d);
+  if (q >= 0) { S.gym.sessions.splice(q, 1); toast(`${t.name}: desmarcado`); }
+  else { S.gym.sessions.push({ id: uid(), tplId: id, date: d, name: t.name, durationSec: 0, day: t.day || '', obs: '', exercises: [], cardio: [], quick: 1 }); toast(`${t.name} feito hoje ✓`); }
+  persist('gym'); render();
+}
 const volume = s => s.exercises.reduce((a, e) => a + e.sets.filter(x => x.done).reduce((b, x) => b + n0(x.kg) * n0(x.reps), 0), 0);
 function vGym() {
-  const a = S.gym.active, wk = weekSessions();
+  const a = S.gym.active, wk = weekSessions(), wkMain = wk.filter(sesIsMain), mains = mainTpls(), ex = extraTpls();
+  const done = seqDone(today()), nxt = nextMain(today()), nDone = mains.filter(t => done[t.id]).length, full = mains.length > 0 && !nxt;
   const hist = [...S.gym.sessions].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 12);
   return `
   ${a ? `<button class="active-banner" data-act="ses-open">${I.play.replace('<svg','<svg width="26" height="26"')}<div class="grow"><b>${esc(a.name)}</b><div class="small" style="opacity:.85">Treino em andamento · <span class="num" id="banner-el">${fmtClock((Date.now() - a.start)/1000)}</span></div></div><span>Continuar</span></button>` : ''}
-  <div class="card"><div class="stat3"><div><b class="num">${wk.length}</b><span>treinos na semana</span></div><div><b class="num">${fmtDur(wk.reduce((x, s) => x + s.durationSec, 0))}</b><span>tempo total</span></div><div><b class="num">${Math.round(wk.reduce((x, s) => x + volume(s), 0)).toLocaleString('pt-BR')}</b><span>kg levantados</span></div></div></div>
-  <div class="row between"><h2>Meus treinos</h2><div class="row" style="gap:14px"><button class="link" data-act="plan-import">Importar plano</button><button class="link" data-act="tpl-new">+ Novo treino</button></div></div>
-  ${S.gym.templates.map(t => `<div class="card tpl"><div class="row between"><div>${t.day ? `<div class="dayline ${dayIsToday(t.day) ? 'today' : ''}">${esc(t.day)}${t.time ? ' às ' + esc(t.time) : ''}${dayIsToday(t.day) ? ' · hoje' : ''} · ${t.exercises.length} ${t.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>` : ''}<b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
-    <div class="names">${t.exercises.map(e => `${esc(e.name)} <span class="num">${esc(scheme(e))}</span>`).join(' · ')}</div>
+  <div class="card"><div class="stat3"><div><b class="num">${mains.length ? `${nDone}/${mains.length}` : wkMain.length}</b><span>treinos da semana</span></div><div><b class="num">${fmtDur(wk.reduce((x, s) => x + s.durationSec, 0))}</b><span>tempo total</span></div><div><b class="num">${Math.round(wk.reduce((x, s) => x + volume(s), 0)).toLocaleString('pt-BR')}</b><span>kg levantados</span></div></div></div>
+  <div class="row between"><h2>${mains.length ? 'Sequência da semana' : 'Meus treinos'}</h2><div class="row" style="gap:14px"><button class="link" data-act="plan-import">Importar plano</button><button class="link" data-act="tpl-new">+ Novo treino</button></div></div>
+  ${mainTpls().map((t, i) => { const dd = done[t.id], nx = nxt && nxt.id === t.id;
+    return `<div class="card tpl ${nx ? 'tpl-next' : ''} ${dd ? 'tpl-done' : ''}"><div class="row between"><div><div class="dayline ${nx ? 'today' : ''}">${i + 1}º da semana${dd ? ` · ✓ feito ${esc(ddm(dd))}` : nx ? ' · próximo' : ''}${t.day ? ` · ideal: ${esc(t.day)}` : ''}${t.time ? ' às ' + esc(t.time) : ''}</div><b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
+    ${dd ? '' : `<div class="names">${t.exercises.map(e => `${esc(e.name)} <span class="num">${esc(scheme(e))}</span>`).join(' · ')}</div>
+    ${t.note ? `<div class="exnote">${esc(t.note)}</div>` : ''}`}
+    <button class="btn ${nx ? 'primary' : dd ? 'ghost' : ''}" ${nx ? 'style="background:var(--gym);color:var(--surface)"' : ''} data-act="ses-start" data-id="${t.id}" ${a ? 'disabled style="opacity:.5"' : ''}>${I.play} ${dd ? 'Fazer de novo' : 'Iniciar treino'}</button></div>`; }).join('')}
+  ${ex.length ? `<div class="row between" style="margin-top:6px"><h2>Extras</h2><span class="small muted">quando der</span></div>
+  ${full ? `<div class="examples" style="background:var(--surface-2)"><span class="grow">Semana completa! 🔥 Se der, faça o bônus.</span></div>` : ''}
+  ${ex.map(t => { const wk = weekSessions().filter(s => sesTpl(s)?.id === t.id), td = wk.find(s => s.date === today()), quick = td?.quick;
+    return `<div class="card tpl tpl-extra"><div class="row between"><div><div class="dayline">Extra${t.day ? ' · ' + esc(t.day) : ''}${wk.length ? ` · ${wk.length}× na semana (${wk.map(s => DOW[parse(s.date).getDay()]).join(', ')})` : ''}</div><b style="font-family:var(--f-display);font-size:17px">${esc(t.name)}</b></div><button class="link" data-act="tpl-edit" data-id="${t.id}">Editar</button></div>
     ${t.note ? `<div class="exnote">${esc(t.note)}</div>` : ''}
-    <button class="btn primary" style="background:var(--gym);color:var(--surface)" data-act="ses-start" data-id="${t.id}" ${a ? 'disabled style="opacity:.5"' : ''}>${I.play} Iniciar treino</button></div>`).join('')}
+    <div class="row" style="gap:8px"><button class="btn grow ${td ? 'done-ok' : ''}" data-act="extra-ok" data-id="${t.id}" aria-pressed="${!!td}" ${td && !quick ? 'disabled' : ''}>${td ? '✓ Feito hoje' : '✓ Fiz hoje'}</button>
+    ${t.exercises.length ? `<button class="btn ghost" data-act="ses-start" data-id="${t.id}" ${a ? 'disabled style="opacity:.5"' : ''}>${I.play} Iniciar</button>` : ''}</div></div>`; }).join('')}` : ''}
   ${a ? '' : `<button class="btn ghost block" data-act="ses-start" data-id="">Começar treino livre</button>`}
   ${swCard()}
   <div class="card stack" style="gap:4px"><h2>Histórico</h2>
     <div class="list">${hist.length ? hist.map(s => `<button class="item" style="width:100%" data-act="hist-open" data-id="${s.id}"><div class="body"><div class="row between"><span class="title">${esc(s.name)}</span><span class="small muted">${esc(DOW[parse(s.date).getDay()])} ${parse(s.date).getDate()}/${parse(s.date).getMonth()+1}</span></div>
-      <div class="meta num"><span>${fmtDur(s.durationSec)}</span><span>${s.exercises.reduce((x, e) => x + e.sets.filter(y => y.done).length, 0)} séries</span><span>${Math.round(volume(s)).toLocaleString('pt-BR')} kg</span>${(s.cardio||[]).length ? `<span>cardio ${s.cardio.reduce((x, c) => x + n0(c.min), 0)} min</span>` : ''}</div></div></button>`).join('') : '<div class="muted small">Seus treinos finalizados aparecem aqui.</div>'}</div></div>`;
+      <div class="meta num">${s.quick ? '<span>extra · marcado como feito</span>' : `<span>${fmtDur(s.durationSec)}</span><span>${s.exercises.reduce((x, e) => x + e.sets.filter(y => y.done).length, 0)} séries</span><span>${Math.round(volume(s)).toLocaleString('pt-BR')} kg</span>${(s.cardio||[]).length ? `<span>cardio ${s.cardio.reduce((x, c) => x + n0(c.min), 0)} min</span>` : ''}`}</div></div></button>`).join('') : '<div class="muted small">Seus treinos finalizados aparecem aqui.</div>'}</div></div>`;
 }
 function swCard() {
   const iv = sw.iv;
@@ -641,6 +678,7 @@ setInterval(() => {
 
 function tplSheet(t) {
   const isNew = !t; t = t ? JSON.parse(JSON.stringify(t)) : { name:'', day:'', note:'', exercises:[{ name:'', sets:3, reps:'8–12', kg:'', rest:60 }] };
+  const kind = isNew ? 'main' : isExtra(t) ? 'extra' : 'main';
   const exRow = (e, i, all) => `<div class="exrow" data-i="${i}"><div class="stack" style="gap:8px"><input class="input" data-f="name" value="${esc(e.name)}" placeholder="Exercício (ex.: Agachamento)" aria-label="Nome do exercício">
     <input class="input" data-f="detail" value="${esc(e.detail || '')}" placeholder="Variação (ex.: Máquina, Pegada neutra)" aria-label="Variação do exercício">
     <div class="grid4">${[['sets','Séries','numeric'],['reps','Reps','text'],['kg','Carga kg','decimal'],['rest','Desc. s','numeric']].map(([k,l,m]) => `<div class="field"><label>${l}</label><input class="input num" inputmode="${m}" data-f="${k}" value="${esc(k === 'reps' ? normReps(e[k]) : e[k])}" ${k === 'reps' ? 'placeholder="6–10"' : ''}></div>`).join('')}</div>
@@ -654,7 +692,9 @@ function tplSheet(t) {
     <button class="navbtn" data-act="tpl-move" data-i="${i}" data-d="1" aria-label="Descer exercício" ${all && i === all.length - 1 ? 'disabled style="opacity:.3"' : ''}>${I.down}</button></div></div>`;
   openSheet(`<div class="stack" id="tpl-form" data-id="${isNew ? '' : t.id}"><h2>${isNew ? 'Novo treino' : 'Editar treino'}</h2>
     <div class="field"><label for="tp-name">Nome do treino</label><input class="input" id="tp-name" value="${esc(t.name)}" placeholder="Ex.: Treino C — Glúteos"></div>
-    <div class="grid2"><div class="field"><label for="tp-day">Dia</label><input class="input" id="tp-day" value="${esc(t.day || '')}" placeholder="Ex.: Segunda e quinta"></div>
+    <div class="field"><span class="lbl2">Tipo</span><div class="chips" id="tp-kind">${[['main','Sequência da semana'],['extra','Extra (quando der)']].map(([k,l]) => `<button data-act="chip" data-v="${k}" aria-pressed="${kind===k}" style="--c:var(--gym)">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin:4px 0 0">Os da sequência são feitos em ordem: se um dia não der, o app lembra do mesmo treino no dia seguinte. Extras você só marca quando fizer.</p></div>
+    <div class="grid2"><div class="field"><label for="tp-day">Dia ideal</label><input class="input" id="tp-day" value="${esc(t.day || '')}" placeholder="Ex.: Segunda e quinta"></div>
     <div class="field"><label for="tp-time">Horário</label><input class="input" type="time" id="tp-time" value="${esc(t.time || '')}"></div></div>
     <div class="field"><label for="tp-note">Observações do treino</label><textarea class="input" id="tp-note" rows="2" placeholder="Orientações gerais deste treino">${esc(t.note || '')}</textarea></div>
     <p class="small muted" style="margin:0">Reps aceita faixa: <b>6–10</b> quer dizer de 6 a 10 repetições. Na hora do treino você anota quantas fez.</p>
@@ -807,8 +847,8 @@ async function notify(title, body, tag) {
   try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch {}
   try { new Notification(title, opts); } catch {}
 }
-// workouts planned for a date (weekday in "Dia" and a time set) and whether one was started or done that day
-const gymOn = d => S.gym.templates.filter(w => dayMatches(w.day, d));
+// workout to remind on a date: the next one of the weekly sequence still without an "ok" (Sunday is rest; extras never remind)
+const gymOn = d => { if (parse(d).getDay() === 0) return []; const t = nextMain(d); return t ? [t] : []; };
 // hourly workout reminder at :30; returns the slot to fire now (or null)
 function gymNote(ws, now) {
   if (!ws.length || now % 60 < 30 || now % 60 > 44) return null;
@@ -817,7 +857,7 @@ function gymNote(ws, now) {
   const first = slot - 60 < start, names = ws.map(w => w.name).join(' + ');
   return { slot, title: first ? `Hora do treino: ${names} 💪` : `Bora treinar? ${names}`, body: first ? 'Toque em Iniciar treino na aba Treino.' : 'Você ainda não começou o treino de hoje.' };
 }
-const gymDoneOn = d => S.gym.sessions.some(x => x.date === d) || S.gym.active?.date === d;
+const gymDoneOn = d => S.gym.sessions.some(x => x.date === d && sesIsMain(x)) || (S.gym.active?.date === d && sesIsMain(S.gym.active));
 function checkReminders() {
   if (!notifOn() || S.meta.push) return;
   const n = S.meta.notif, t = today(), now = hmToMin(nowHM()), sent = S.meta.notified; let changed = false;
@@ -924,7 +964,7 @@ function weekStats() {
   let gDone = 0, gExp = 0; past.forEach(d => { const it = glowOn(d), l = S.glow.log[d] || {}; gExp += it.length; gDone += it.filter(i => l[i.id]).length; });
   return { semana: `${days[0]} a ${days[6]}`, tarefas: { feitas: tasks.filter(t => t.done).length, total: tasks.length, pendentes: tasks.filter(t => !t.done).map(t => t.title).slice(0, 8) },
     dieta: { refeicoesFeitas: mealsDone, refeicoesPrevistas: mealsExp, mediaKcal: Math.round(kcalAvg), metaKcal: S.diet.goal.kcal, aguaMlTotal: water, metaAguaMlDia: S.diet.waterCfg.goal, foraDoPlano: S.diet.extras.filter(x => past.includes(x.date)).map(x => `${x.desc} (${Math.round(n0(x.kcal))} kcal)`) },
-    treino: { treinos: ses.length, minutos: Math.round(ses.reduce((a, s) => a + s.durationSec, 0)/60), volumeKg: Math.round(ses.reduce((a, s) => a + volume(s), 0)), cardioMin: ses.reduce((a, s) => a + (s.cardio||[]).reduce((b, c) => b + n0(c.min), 0), 0), nomes: ses.map(s => s.name) },
+    treino: { treinos: ses.filter(sesIsMain).length, extras: ses.filter(x => !sesIsMain(x)).map(x => x.name), minutos: Math.round(ses.reduce((a, s) => a + s.durationSec, 0)/60), volumeKg: Math.round(ses.reduce((a, s) => a + volume(s), 0)), cardioMin: ses.reduce((a, s) => a + (s.cardio||[]).reduce((b, c) => b + n0(c.min), 0), 0), nomes: ses.map(s => s.name) },
     glowUp: { feitos: gDone, previstos: gExp, sequenciaDias: glowStreak() } };
 }
 function summarySheet() {
@@ -933,7 +973,7 @@ function summarySheet() {
     <div class="grid2">
       <div class="card cat-pessoal" style="box-shadow:none"><div class="small muted">Planner</div><div class="kcal num" style="color:var(--accent)">${pct(w.tarefas.feitas, w.tarefas.total)}</div><div class="small muted num">${w.tarefas.feitas} de ${w.tarefas.total} tarefas</div></div>
       <div class="card" style="box-shadow:none"><div class="small muted">Dieta</div><div class="kcal num" style="color:var(--diet)">${pct(w.dieta.refeicoesFeitas, w.dieta.refeicoesPrevistas)}</div><div class="small muted num">refeições do plano feitas</div></div>
-      <div class="card" style="box-shadow:none"><div class="small muted">Treino</div><div class="kcal num" style="color:var(--gym)">${w.treino.treinos}</div><div class="small muted num">treinos · ${w.treino.minutos} min · ${w.treino.volumeKg.toLocaleString('pt-BR')} kg</div></div>
+      <div class="card" style="box-shadow:none"><div class="small muted">Treino</div><div class="kcal num" style="color:var(--gym)">${w.treino.treinos}</div><div class="small muted num">treinos · ${w.treino.minutos} min · ${w.treino.volumeKg.toLocaleString('pt-BR')} kg${w.treino.extras.length ? ` · ${w.treino.extras.length} ${w.treino.extras.length === 1 ? 'extra' : 'extras'}` : ''}</div></div>
       <div class="card" style="box-shadow:none"><div class="small muted">Glow Up</div><div class="kcal num" style="color:var(--glow)">${pct(w.glowUp.feitos, w.glowUp.previstos)}</div><div class="small muted num">dos cuidados · ${w.glowUp.sequenciaDias} dias seguidos</div></div>
     </div>
     <div id="notif-zone">${notifSection()}</div>
@@ -1068,11 +1108,12 @@ const A = {
   'tpl-rm-ex': el => { const list = readTplForm(); list.splice(+el.dataset.i, 1); $('#tp-ex').innerHTML = list.map(window._exRow).join(''); },
   'tpl-move': el => { const list = readTplForm(), i = +el.dataset.i, j = i + (+el.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; $('#tp-ex').innerHTML = list.map(window._exRow).join(''); $(`#tp-ex .exrow[data-i="${j}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'tpl-save': () => {
-    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', day: $('#tp-day').value.trim(), time: $('#tp-time').value, note: $('#tp-note').value.trim(), exercises: readTplForm().filter(e => e.name) };
+    const id = $('#tpl-form').dataset.id, v = { name: $('#tp-name').value.trim() || 'Treino', kind: $('#tp-kind [aria-pressed="true"]')?.dataset.v || 'main', day: $('#tp-day').value.trim(), time: $('#tp-time').value, note: $('#tp-note').value.trim(), exercises: readTplForm().filter(e => e.name) };
     if (id) Object.assign(S.gym.templates.find(t => t.id === id), v); else S.gym.templates.push({ id: uid(), ...v });
     persist('gym'); closeSheet(); toast('Treino salvo');
   },
   'ses-start': el => startSession(el.dataset.id),
+  'extra-ok': el => quickExtra(el.dataset.id),
   'ses-open': () => openSession(),
   'ses-min': () => { const n = $('#ses-name'); if (n) { S.gym.active.name = n.value; persist('gym'); } closeSession(); },
   'ses-finish': () => finishSession(),
