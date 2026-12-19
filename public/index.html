@@ -22,7 +22,7 @@
   --bg:#F5F3EE; --surface:#FFFFFF; --surface-2:#ECE8DF; --ink:#16140F; --muted:#6B655A; --line:#E2DDD2;
   --accent:#8A6510; --accent-ink:#FFFFFF; --accent-soft:#F3E8CC;
   --diet:#23806A; --diet-soft:#DDF1EA; --gym:#3654C4; --gym-soft:#E2E7FA; --glow:#B4532A; --glow-soft:#F6E3D9;
-  --study:#6A4BC4; --study-soft:#ECE6FA; --danger:#C0392B;
+  --study:#6A4BC4; --study-soft:#ECE6FA; --danger:#C0392B; --event:#B8336A; --event-soft:#F8E1EA;
   --shadow:0 1px 2px rgba(22,20,15,.06),0 6px 20px rgba(22,20,15,.06);
   --f-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
   --f-body:"DM Sans","Segoe UI",system-ui,-apple-system,sans-serif;
@@ -32,12 +32,12 @@
   --bg:#0C0B09; --surface:#17150F; --surface-2:#221F17; --ink:#F3EEE2; --muted:#A39B88; --line:#2E2A20;
   --accent:#E2B84A; --accent-ink:#14110A; --accent-soft:#3A2F12;
   --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#F08A5D; --glow-soft:#3A1F14;
-  --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --shadow:none; color-scheme:dark}}
+  --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --event:#F27AA8; --event-soft:#3A1626; --shadow:none; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0C0B09; --surface:#17150F; --surface-2:#221F17; --ink:#F3EEE2; --muted:#A39B88; --line:#2E2A20;
   --accent:#E2B84A; --accent-ink:#14110A; --accent-soft:#3A2F12;
   --diet:#4CC6A4; --diet-soft:#16322B; --gym:#8AA2FF; --gym-soft:#1F2645; --glow:#F08A5D; --glow-soft:#3A1F14;
-  --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --shadow:none; color-scheme:dark}
+  --study:#B29BFF; --study-soft:#2A2247; --danger:#FF7B6B; --event:#F27AA8; --event-soft:#3A1626; --shadow:none; color-scheme:dark}
 html,body{height:100%}
 body{margin:0}
 img{max-width:100%}
@@ -151,6 +151,7 @@ details.more[open] summary{margin-bottom:8px}
 .time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);font-size:13px;min-width:42px}
 .cat-estudo{--c:var(--study);--cs:var(--study-soft)} .cat-pessoal{--c:var(--accent);--cs:var(--accent-soft)}
 .cat-saude{--c:var(--diet);--cs:var(--diet-soft)} .cat-beleza{--c:var(--glow);--cs:var(--glow-soft)} .cat-trabalho{--c:var(--gym);--cs:var(--gym-soft)}
+.cat-evento{--c:var(--event);--cs:var(--event-soft)}
 .chip.cat{background:var(--cs);color:var(--c)}
 .progress{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
 .progress i{display:block;height:100%;background:var(--c,var(--accent));border-radius:99px;transition:width .3s}
@@ -163,6 +164,9 @@ details.more[open] summary{margin-bottom:8px}
 .month button[aria-current="date"]{border-color:var(--accent);color:var(--accent)}
 .month button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .month .dots i{opacity:.9}
+.evday{min-width:44px;text-align:center;font-weight:700;color:var(--event);font-size:13px;line-height:1.1}
+.evday small{display:block;font-weight:500;color:var(--muted);font-size:11px;text-transform:capitalize}
+.evrow{display:flex;align-items:center;gap:8px}.evrow .item{flex:1}
 .dayhead{display:flex;align-items:baseline;gap:8px;padding:12px 0 2px}
 .dayhead b{font-family:var(--f-display);font-size:17px}
 .dayhead.today b{color:var(--accent)}
@@ -332,7 +336,7 @@ const I = {
 
 /* ---------- state ---------- */
 const SECTIONS = ['planner','diet','gym','glow'];
-const CATS = [['estudo','Estudo'],['pessoal','Pessoal'],['saude','Saúde'],['beleza','Beleza'],['trabalho','Trabalho']];
+const CATS = [['estudo','Estudo'],['pessoal','Pessoal'],['saude','Saúde'],['beleza','Beleza'],['trabalho','Trabalho'],['evento','Eventos']];
 const CATNAME = Object.fromEntries(CATS);
 const PERIODS = [['manha','Manhã'],['noite','Noite'],['qualquer','Qualquer hora']];
 let S = null;
@@ -433,8 +437,8 @@ function taskRow(t, compact) {
       <div class="meta">${t.time ? `<span class="time">${esc(t.time)}${t.end ? '–' + esc(t.end) : ''}</span>` : '<span>Sem horário</span>'}<span class="chip cat">${esc(CATNAME[t.cat] || t.cat)}</span>${!compact && t.notes ? `<span>${esc(t.notes)}</span>` : ''}</div>
     </button></div>`;
 }
-function dotsFor(d, max = 4) {
-  const ts = S.planner.tasks.filter(t => t.date === d);
+function dotsFor(d, max = 4, onlyEvents = false) {
+  const ts = S.planner.tasks.filter(t => t.date === d && (!onlyEvents || t.cat === 'evento'));
   return `<span class="dots">${ts.slice(0, max).map(t => `<i class="cat-${esc(t.cat)}" style="background:var(--c)"></i>`).join('')}</span>`;
 }
 function vPlanner() {
@@ -489,14 +493,16 @@ function vMonth() {
   const start = weekStart(ymd(first)), t = today();
   let cells = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x => `<div class="dow">${x}</div>`).join('');
   for (let i = 0; i < 42; i++) { const d = addDays(start, i), dd = parse(d); if (i >= 35 && dd.getMonth() !== m-1) break;
-    cells += `<button data-act="month-day" data-d="${d}" class="${dd.getMonth() !== m-1 ? 'out' : ''} ${holidayOn(d) ? 'hol' : ''}" title="${esc(holidayName(d))}" aria-pressed="${d===UI.pdate}" ${d===t?'aria-current="date"':''}>${dd.getDate()}${dotsFor(d,3)}</button>`; }
-  const sel = tasksOn(UI.pdate);
+    cells += `<button data-act="month-day" data-d="${d}" class="${dd.getMonth() !== m-1 ? 'out' : ''} ${holidayOn(d) ? 'hol' : ''}" title="${esc(holidayName(d))}" aria-pressed="${d===UI.pdate}" ${d===t?'aria-current="date"':''}>${dd.getDate()}${dotsFor(d,3,true)}</button>`; }
+  const ev = [];
+  for (let i = 1; i <= new Date(y, m, 0).getDate(); i++) { const d = `${UI.mmonth}-${String(i).padStart(2,'0')}`; for (const x of tasksOn(d)) if (x.cat === 'evento') ev.push(x); }
+  const sd = parse(UI.pdate);
   return `<div class="datenav"><button class="navbtn" data-act="pmonth" data-n="-1" aria-label="Mês anterior">${I.left}</button><button class="lbl" data-act="pmonth" data-n="0" style="text-transform:capitalize">${MON[m-1]} ${y}</button><button class="navbtn" data-act="pmonth" data-n="1" aria-label="Próximo mês">${I.right}</button></div>
     <div class="month">${cells}</div>
     <div class="legend"><span><i></i>Feriado nacional, do estado do RJ ou da cidade do Rio</span></div>
     ${holidayCard(UI.pdate)}
-    <div class="card stack" style="gap:6px"><div class="row between"><h2 style="text-transform:capitalize">${esc(longDate(UI.pdate))}</h2><button class="link" data-act="pview" data-v="day">Abrir dia</button></div>
-    <div class="list">${sel.length ? sel.map(x => taskRow(x, true)).join('') : '<div class="muted small">Nenhuma tarefa.</div>'}</div></div>`;
+    <div class="card stack" style="gap:6px"><div class="row between"><h2>Eventos de ${MON[m-1]}</h2><button class="link" data-act="pview" data-v="day">Abrir dia ${sd.getDate()}</button></div>
+    <div class="list">${ev.length ? ev.map(x => { const xd = parse(x.date); return `<div class="evrow"><div class="evday">${xd.getDate()}<small>${DOW[xd.getDay()]}</small></div>${taskRow(x, true)}</div>`; }).join('') : '<div class="muted small">Nenhum evento neste mês. Crie uma tarefa na categoria <b>Eventos</b> para ela aparecer aqui.</div>'}</div></div>`;
 }
 function taskSheet(t, date) {
   const isNew = !t; t = t || { title:'', date: date || UI.pdate, time:'', end:'', cat:'estudo', notes:'' };
