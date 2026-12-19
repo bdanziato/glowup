@@ -1068,11 +1068,17 @@ const A = {
       for (let i = 0; i < n; i++) S.planner.tasks.push({ id: uid(), ...v, date: addDays(v.date, i*step), done: false, group }); }
     UI.pdate = v.date; persist('planner'); closeSheet(); toast('Tarefa salva');
   },
-  'ask-del': el => { $('#del-zone').innerHTML = `<div class="confirm"><span class="small grow">Tem certeza? Isso não pode ser desfeito.</span><button class="btn ghost" data-act="del-no">Cancelar</button><button class="btn danger" style="background:var(--danger);color:var(--surface)" data-act="del-yes" data-what="${el.dataset.what}" data-id="${el.dataset.id}">Excluir</button></div>`; },
+  'ask-del': el => {
+    const st = el.dataset.what === 'task' ? findT(el.dataset.id) : null, sib = st && st.group ? S.planner.tasks.filter(x => x.group === st.group) : [];
+    if (sib.length > 1) { const next = sib.filter(x => x.date >= st.date).length, b = (scope, label) => `<button class="btn danger block" data-act="del-yes" data-what="task" data-scope="${scope}" data-id="${st.id}">${label}</button>`;
+      $('#del-zone').innerHTML = `<div class="stack" style="gap:8px"><span class="small">Esta tarefa se repete em <b>${sib.length} dias</b>. O que você quer excluir?</span>${b('one', 'Só este dia')}${next > 1 && next < sib.length ? b('next', `Este e os próximos (${next})`) : ''}${b('all', `A série toda (${sib.length} dias)`)}<button class="btn ghost block" data-act="del-no">Cancelar</button></div>`; return; }
+    $('#del-zone').innerHTML = `<div class="confirm"><span class="small grow">Tem certeza? Isso não pode ser desfeito.</span><button class="btn ghost" data-act="del-no">Cancelar</button><button class="btn danger" style="background:var(--danger);color:var(--surface)" data-act="del-yes" data-what="${el.dataset.what}" data-id="${el.dataset.id}">Excluir</button></div>`; },
   'del-no': () => closeSheet(),
   'del-yes': el => {
     const id = el.dataset.id, w = el.dataset.what;
-    if (w === 'task') { S.planner.tasks = S.planner.tasks.filter(t => t.id !== id); persist('planner'); }
+    if (w === 'task') { const t0 = findT(id), sc = el.dataset.scope, g = t0 && t0.group;
+      S.planner.tasks = S.planner.tasks.filter(t => !(t.id === id || (g && t.group === g && (sc === 'all' || (sc === 'next' && t.date >= t0.date)))));
+      persist('planner'); if (sc === 'all' || sc === 'next') { closeSheet(); toast('Série excluída'); return; } }
     if (w === 'meal') { S.diet.plan = S.diet.plan.filter(t => t.id !== id); persist('diet'); }
     if (w === 'extra') { S.diet.extras = S.diet.extras.filter(t => t.id !== id); persist('diet'); }
     if (w === 'tpl') { S.gym.templates = S.gym.templates.filter(t => t.id !== id); persist('gym'); }
